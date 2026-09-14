@@ -36,10 +36,10 @@ else
   "$PYTHON" -m venv backend/.venv
 fi
 PYTHON="$ROOT/backend/.venv/bin/python"
-CONSTRAINT_ARGS=()
+PIP_ARGS=(-r backend/requirements.txt)
 CHECK_ARGS=(backend/requirements.txt)
 if "$PYTHON" -c 'import platform,sys; sys.exit(not (sys.platform == "darwin" and platform.machine() == "arm64" and sys.version_info[:2] == (3,11)))'; then
-  CONSTRAINT_ARGS=(-c backend/requirements.lock)
+  PIP_ARGS+=(-c backend/requirements.lock)
   CHECK_ARGS+=(backend/requirements.lock)
   echo "==> Using verified macOS arm64 / Python 3.11 dependency constraints"
 else
@@ -48,7 +48,7 @@ fi
 STEP="Python dependency check/install"
 if ! "$PYTHON" scripts/dependencies.py "${CHECK_ARGS[@]}"; then
   if [ "$CHECK_ONLY" -eq 1 ]; then fail "Python dependencies need repair. Run bash setup-mac.sh."; fi
-  "$PYTHON" -m pip install --disable-pip-version-check -r backend/requirements.txt "${CONSTRAINT_ARGS[@]}"
+  "$PYTHON" -m pip install --disable-pip-version-check "${PIP_ARGS[@]}"
   "$PYTHON" scripts/dependencies.py "${CHECK_ARGS[@]}"
 fi
 STEP="Python dependency consistency (pip check)"

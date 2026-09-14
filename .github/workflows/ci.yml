@@ -31,7 +31,7 @@ jobs:
           # This interpreter bootstraps tests/uv; shipped Python stays pinned in toolchain.json.
           python-version: '3.11.9'
       - name: Prepare dependencies and build
-        run: bash setup-mac.sh
+        run: AGENTDESK_PYTHON="$(command -v python)" bash setup-mac.sh
       - name: Validate environment
         run: npm run doctor -- --environment-only
       - name: Run quality gate
