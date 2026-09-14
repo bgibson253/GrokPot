@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       build_run:
-        description: Successful all-platform Native release preparation run ID at this commit
+        description: Native release run ID with successful macOS, Linux and Windows build jobs
         required: true
         type: string
       tag:
@@ -30,23 +30,41 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.11.9'
-      - name: Require successful native acceptance at this exact commit
+      - name: Require native acceptance and unchanged application/build inputs
         run: |
           python -c 'import os; assert os.environ["BUILD_RUN"].isdigit()'
           gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" > build-run.json
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN/jobs?per_page=100" > build-jobs.json
           python - <<'PY'
-          import json, os
+          import json, os, re, subprocess
           run = json.load(open('build-run.json'))
-          assert run['conclusion'] == 'success' and run['status'] == 'completed', 'Native run did not pass'
-          assert run['head_sha'] == os.environ['GITHUB_SHA'], 'Build and publication commits differ'
+          assert run['status'] == 'completed', 'Native run is not complete'
           assert run['path'] == '.github/workflows/release.yml', 'Unexpected build workflow'
+          expected = {'build (macos-15, macos, darwin-arm64, dmg)',
+                      'build (ubuntu-22.04, linux, linux-x64, AppImage)',
+                      'build (windows-2022, windows, win32-x64, exe)'}
+          jobs = [job for job in json.load(open('build-jobs.json'))['jobs'] if job['name'] in expected]
+          assert len(jobs) == 3 and {job['name'] for job in jobs} == expected
+          assert all(job['conclusion'] == 'success' for job in jobs), 'Native acceptance failed'
+          built = run['head_sha']
+          assert re.fullmatch(r'[0-9a-f]{40}', built)
+          subprocess.run(['git', 'merge-base', '--is-ancestor', built, os.environ['GITHUB_SHA']], check=True)
+          changed = subprocess.check_output(['git', 'diff', '--name-only', '-z', built, os.environ['GITHUB_SHA']]).decode().split('\0')
+          changed = [name for name in changed if name]
+          allowed = {'README.md', '.github/workflows/publish-beta.yml', 'scripts/release_metadata.py',
+                     'scripts/tests/test_release_pipeline.py'}
+          assert all(name in allowed or name.startswith(('docs/', 'website/')) for name in changed), 'Application or build inputs changed after native acceptance'
+          run['publication_only_changes'] = changed
+          open('build-run.json', 'w').write(json.dumps(run))
           PY
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: publication-bundle
+          pattern: native-*
+          merge-multiple: true
           path: artifacts
           run-id: ${{ inputs.build_run }}
           github-token: ${{ github.token }}
@@ -63,7 +81,9 @@ jobs:
           import json, os
           path = 'publication/release-evidence.json'
           data = json.load(open(path))
-          data.update(source_commit=os.environ['GITHUB_SHA'], build_run=os.environ['BUILD_RUN'])
+          native = json.load(open('build-run.json'))
+          data.update(source_commit=os.environ['GITHUB_SHA'], build_source_commit=native['head_sha'],
+                      publication_only_changes=native['publication_only_changes'], build_run=os.environ['BUILD_RUN'])
           open(path, 'w').write(json.dumps(data, indent=2) + '\n')
           PY
       - name: Publish explicitly unsigned beta

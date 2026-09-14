@@ -26,7 +26,8 @@ def assemble(directory, repository, version, public=False, prerelease_tag=None):
     manifest = {'schemaVersion': 1, 'platforms': {}}
     checksums, records = [], []
     for platform, (native, arch, extension, details) in TARGETS.items():
-        name = f'GrokPot-{version}-{native}-{arch}.{extension}'
+        file_arch = 'x86_64' if native == 'linux' and extension == 'AppImage' else arch
+        name = f'GrokPot-{version}-{native}-{file_arch}.{extension}'
         # electron-builder uses "mac"/"win" for ${os}.
         name = name.replace('-darwin-', '-mac-').replace('-win32-', '-win-')
         artifact = directory / name

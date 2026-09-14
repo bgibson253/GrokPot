@@ -49,7 +49,8 @@ class ReleasePipelineTests(unittest.TestCase):
     def artifacts(self, directory, signed=True):
         for platform, (native, arch, ext, _) in release_metadata.TARGETS.items():
             short = {'darwin': 'mac', 'win32': 'win'}.get(native, native)
-            name = f'GrokPot-0.5.0-{short}-{arch}.{ext}'
+            file_arch = 'x86_64' if platform == 'linux' else arch
+            name = f'GrokPot-0.5.0-{short}-{file_arch}.{ext}'
             artifact = directory / name
             artifact.write_bytes(b'inert installer fixture ' + platform.encode())
             (directory / f'smoke-{platform}.json').write_text(json.dumps(dict(
@@ -67,6 +68,7 @@ class ReleasePipelineTests(unittest.TestCase):
             for item in manifest['platforms'].values():
                 self.assertIs(item['available'], True)
                 self.assertTrue(item['url'].startswith('https://github.com/owner/repo/releases/download/v0.5.0/GrokPot-'))
+            self.assertTrue(manifest['platforms']['linux']['url'].endswith('-linux-x86_64.AppImage'))
 
     def test_candidates_stay_disabled_and_unsigned_public_release_is_refused(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -7,7 +7,7 @@ This is an **unsigned beta**, not a signed stable release. macOS Gatekeeper and 
 Included downloads:
 
 - macOS 13+ Apple silicon: `GrokPot-0.5.0-mac-arm64.dmg`.
-- Linux x64 desktop: `GrokPot-0.5.0-linux-x64.AppImage`.
+- Linux x64 desktop: `GrokPot-0.5.0-linux-x86_64.AppImage`.
 - Windows x64: `GrokPot-0.5.0-win-x64.exe`.
 - Clean application source: `GrokPot-0.5.0-source.zip`.
 

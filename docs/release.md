@@ -34,7 +34,7 @@ The source `release-input` pair is refreshed; it is disposable generated input.
 Output filenames identify the platform and architecture:
 
 - `release/GrokPot-0.5.0-mac-arm64.dmg`
-- `release/GrokPot-0.5.0-linux-x64.AppImage`
+- `release/GrokPot-0.5.0-linux-x86_64.AppImage`
 - `release/GrokPot-0.5.0-win-x64.exe`
 
 The version comes from package.json; use `scripts/version-sync.mjs` when changing

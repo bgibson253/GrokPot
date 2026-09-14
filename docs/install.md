@@ -10,7 +10,7 @@ Compare the checksum of the file with its entry in `SHA256SUMS.txt`:
 # macOS
 shasum -a 256 GrokPot-0.5.0-mac-arm64.dmg
 # Linux
-sha256sum GrokPot-0.5.0-linux-x64.AppImage
+sha256sum GrokPot-0.5.0-linux-x86_64.AppImage
 ```
 
 ```powershell
@@ -31,14 +31,14 @@ Native voice features use the microphone permission you grant. Camera access is 
 Use a graphical x86-64 Linux desktop. The release build targets Ubuntu 22.04; native startup is exercised in that environment. Other distributions need compatible Electron/GTK/NSS/audio/GBM libraries and should be tested independently.
 
 ```bash
-chmod +x GrokPot-0.5.0-linux-x64.AppImage
-./GrokPot-0.5.0-linux-x64.AppImage
+chmod +x GrokPot-0.5.0-linux-x86_64.AppImage
+./GrokPot-0.5.0-linux-x86_64.AppImage
 ```
 
 If the host lacks FUSE support, use AppImage's normal extraction mode:
 
 ```bash
-./GrokPot-0.5.0-linux-x64.AppImage --appimage-extract
+./GrokPot-0.5.0-linux-x86_64.AppImage --appimage-extract
 ./squashfs-root/AppRun
 ```
 
