@@ -52,7 +52,7 @@ def inspect_app(app):
                  'schemas/skill-package.schema.json', 'schemas/package-preview.schema.json']:
         if not (resources / name).is_file():
             raise ValueError(f'packaged resource missing: {name}')
-    subprocess.run(['node', '-e', "const a=require('@electron/asar');const e=a.listPackage(process.argv[1]);if(e.some(x=>/^\\/(backend|frontend)\\//.test(x))||!e.includes('/electron/main.js'))process.exit(1)", str(resources / 'app.asar')],
+    subprocess.run(['node', '-e', "const a=require('@electron/asar');const e=a.listPackage(process.argv[1]).map(x=>x.replaceAll('\\\\','/'));if(e.some(x=>/^\\/(backend|frontend)\\//.test(x))||!e.includes('/electron/main.js'))process.exit(1)", str(resources / 'app.asar')],
                    cwd=ROOT, check=True, timeout=30)
     mode = json.loads((resources / 'release/runtime-mode.json').read_text())
     if mode.get('format') != 1 or mode.get('mode') not in {'bundled', 'external-python-required'}:

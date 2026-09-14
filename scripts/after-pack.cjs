@@ -19,5 +19,5 @@ module.exports = async context => {
     executable:target === 'linux' ? context.packager.executableName : `${context.packager.appInfo.productFilename}${target === 'win32' ? '.exe' : ''}`,
   }, null, 2)+'\n')
   const asar = require('@electron/asar')
-  if (asar.listPackage(path.join(resources, 'app.asar')).some(x=>/^\/(backend|frontend)\//.test(x))) throw new Error('Duplicate backend/frontend content in app.asar')
+  if (asar.listPackage(path.join(resources, 'app.asar')).some(x=>/^\/(backend|frontend)\//.test(x.replaceAll('\\','/')))) throw new Error('Duplicate backend/frontend content in app.asar')
 }

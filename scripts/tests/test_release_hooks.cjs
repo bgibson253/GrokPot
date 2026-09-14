@@ -245,6 +245,8 @@ test('afterPack relocates and verifies runtime, labels artifact, and refuses dup
   await dev.run()
   assert.equal(JSON.parse(dev.writes[0][1]).mode,'external-python-required')
   await assert.rejects(hook('after-pack.cjs',{},['/backend/agentdesk/app.py']).run(),/Duplicate/)
+  await assert.rejects(hook('after-pack.cjs',{},['\\backend\\agentdesk\\app.py'],'win32').run(),/Duplicate/)
+  await assert.rejects(hook('after-pack.cjs',{},['\\frontend\\dist\\index.html'],'win32').run(),/Duplicate/)
 })
 
 
