@@ -16,6 +16,18 @@ import source_archive
 
 
 class ReleasePipelineTests(unittest.TestCase):
+    def test_runtime_discovery_ignores_minor_version_aliases_and_rejects_ambiguity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            desired = root / 'cpython-3.11.15-windows-x86_64-none'
+            desired.mkdir()
+            (root / 'cpython-3.11-windows-x86_64-none').mkdir()
+            (root / 'cpython-3.12.10-windows-x86_64-none').mkdir()
+            self.assertEqual(prepare_runtime.downloaded_runtime(root, '3.11.15'), desired)
+            (root / 'cpython-3.11.15-another-target').mkdir()
+            with self.assertRaises(ValueError):
+                prepare_runtime.downloaded_runtime(root, '3.11.15')
+
     def artifacts(self, directory, signed=True):
         for platform, (native, arch, ext, _) in release_metadata.TARGETS.items():
             short = {'darwin': 'mac', 'win32': 'win'}.get(native, native)

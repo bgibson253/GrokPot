@@ -3,6 +3,11 @@ name: Native release preparation
 on:
   workflow_dispatch:
     inputs:
+      platform:
+        description: Native target (all assembles the complete publication bundle)
+        type: choice
+        options: [all, macos, linux, windows]
+        default: all
       signed:
         description: Build with macOS/Windows signing and Apple notarization credentials
         type: boolean
@@ -21,19 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-15
-            platform: macos
-            runtime: darwin-arm64
-            extension: dmg
-          - os: ubuntu-22.04
-            platform: linux
-            runtime: linux-x64
-            extension: AppImage
-          - os: windows-2022
-            platform: windows
-            runtime: win32-x64
-            extension: exe
+        include: ${{ fromJSON(inputs.platform == 'windows' && '[{"os":"windows-2022","platform":"windows","runtime":"win32-x64","extension":"exe"}]' || inputs.platform == 'macos' && '[{"os":"macos-15","platform":"macos","runtime":"darwin-arm64","extension":"dmg"}]' || inputs.platform == 'linux' && '[{"os":"ubuntu-22.04","platform":"linux","runtime":"linux-x64","extension":"AppImage"}]' || '[{"os":"macos-15","platform":"macos","runtime":"darwin-arm64","extension":"dmg"},{"os":"ubuntu-22.04","platform":"linux","runtime":"linux-x64","extension":"AppImage"},{"os":"windows-2022","platform":"windows","runtime":"win32-x64","extension":"exe"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -139,6 +132,7 @@ jobs:
           include-hidden-files: true
           retention-days: 7
   assemble:
+    if: ${{ inputs.platform == 'all' }}
     needs: build
     runs-on: ubuntu-22.04
     timeout-minutes: 10

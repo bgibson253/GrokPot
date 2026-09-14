@@ -42,6 +42,16 @@ def copy_runtime(source, destination):
     shutil.copytree(source, destination, symlinks=False)
 
 
+def downloaded_runtime(managed, version):
+    # uv also creates a major.minor alias. On Windows that alias can be a
+    # directory junction, which Python 3.11 does not report as a symlink.
+    candidates = [p for p in managed.glob(f"cpython-{version}-*") if p.is_dir()]
+    if len(candidates) != 1 or not candidates[0].resolve().is_relative_to(managed.resolve()):
+        names = sorted(p.name for p in managed.iterdir())
+        raise ValueError(f"expected one CPython {version} runtime; found entries: {names}")
+    return candidates[0].resolve()
+
+
 def prepare(output, uv):
     config = json.loads((ROOT / "packaging/toolchain.json").read_text())
     target = native_target()
@@ -69,11 +79,8 @@ def prepare(output, uv):
             env.pop(key, None)
         subprocess.run([uv, "python", "install", config["python"], "--install-dir", str(managed),
                         "--no-bin", "--no-registry", "--no-config"], env=env, check=True)
-        candidates = [p for p in managed.glob("cpython-*") if p.is_dir() and not p.is_symlink()]
-        if len(candidates) != 1:
-            raise ValueError("expected exactly one downloaded CPython runtime")
         runtime = work / "runtime"
-        copy_runtime(candidates[0], runtime)
+        copy_runtime(downloaded_runtime(managed, config["python"]), runtime)
         relative = "python.exe" if sys.platform == "win32" else "bin/python3"
         interpreter = runtime / relative
         # Install only wheels matching the checked-in hash lock. Never execute
