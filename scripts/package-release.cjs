@@ -43,7 +43,7 @@ function main() {
   if (args.includes('--dir')) builder.push('--dir')
   if (signed && process.platform !== 'linux') builder.push('-c.forceCodeSigning=true')
   if (!signed && process.platform === 'darwin') builder.push('-c.mac.identity=null', '-c.mac.hardenedRuntime=false', '-c.mac.notarize=false')
-  if (!signed && process.platform === 'win32') builder.push('-c.win.sign=false')
+  if (!signed && process.platform === 'win32') builder.push('-c.win.signExecutable=false')
   run(process.execPath, builder)
 }
 if (require.main === module) {

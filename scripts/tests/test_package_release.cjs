@@ -45,7 +45,7 @@ test('candidate packaging strips signing secrets and always disables publication
     assert.equal(argv[argv.indexOf('--publish')+1],'never')
     for (const key of ['CSC_LINK','WIN_CSC_LINK','CSC_KEY_PASSWORD','APPLE_ID','AGENTDESK_EXTERNAL_PYTHON']) assert.equal(env[key],undefined)
     assert.equal(env.AGENTDESK_PUBLIC_RELEASE,'0')
-    if (platform==='win32') assert.ok(argv.includes('-c.win.sign=false'))
+    if (platform==='win32') assert.ok(argv.includes('-c.win.signExecutable=false'))
   }
 })
 
@@ -56,4 +56,14 @@ test('signed builds require code signing but still never publish', () => {
   assert.ok(argv.includes('-c.forceCodeSigning=true'))
   assert.equal(argv[argv.indexOf('--publish')+1],'never')
   assert.equal(env.AGENTDESK_PUBLIC_RELEASE,'1')
+})
+
+test("Windows candidate overrides exist in the installed builder schema", () => {
+  const schema = require("app-builder-lib/scheme.json").definitions.WindowsConfiguration.properties
+  const result = run("win32", [])
+  const options = result.calls.at(-1)[1].filter(x => x.startsWith("-c.win."))
+  for (const option of options) {
+    const name = option.slice("-c.win.".length).split("=")[0]
+    assert.ok(schema[name], "Unsupported Windows option: " + name)
+  }
 })
