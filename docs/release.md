@@ -194,3 +194,5 @@ python scripts/release_metadata.py --artifacts artifacts --repository bgibson253
 ```
 
 Publish the matching GitHub tag as a **pre-release**, with prominent unsigned/Gatekeeper/SmartScreen and acceptance limitations. Never label it signed or stable. Attach installers, source, checksums and sanitized evidence. Download the public assets and verify hashes before deploying `release.json` to Cloudflare Pages. Pages hosts the website; GitHub Releases hosts the large binaries. Do not put installers in Pages, whose individual file-size limit is smaller. A later signed stable release must still pass `--public` and OS-signature checks.
+
+GitHub Actions uses Python 3.11.9 to bootstrap the build tooling because the official `actions/python-versions` manifest has no macOS/Windows binaries for 3.11.15. The released application still bundles checksum-verified python-build-standalone 3.11.15 from the pinned uv toolchain.
