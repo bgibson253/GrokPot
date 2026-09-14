@@ -52,6 +52,26 @@ def downloaded_runtime(managed, version):
     return candidates[0].resolve()
 
 
+def prune_foreign_launchers(runtime, target):
+    # These wheel resources generate ARM64 console launchers; the x64 runtime
+    # never uses them. NSIS extraction omits them on the accepted x64 host.
+    # Remove them before hashing, preserving every native launcher and license.
+    if target != "win32-x64":
+        return []
+    removed = []
+    for relative in (
+        "Lib/site-packages/pip/_vendor/distlib/t64-arm.exe",
+        "Lib/site-packages/pip/_vendor/distlib/w64-arm.exe",
+        "Lib/site-packages/setuptools/cli-arm64.exe",
+        "Lib/site-packages/setuptools/gui-arm64.exe",
+    ):
+        file = runtime / relative
+        if file.is_file():
+            file.unlink()
+            removed.append(relative)
+    return removed
+
+
 def prepare(output, uv):
     config = json.loads((ROOT / "packaging/toolchain.json").read_text())
     target = native_target()
@@ -90,6 +110,7 @@ def prepare(output, uv):
                         "--link-mode", "copy", "-r", str(lock)], env=env, check=True)
         for cache in list(runtime.rglob("__pycache__")):
             shutil.rmtree(cache)
+        removed_launchers = prune_foreign_launchers(runtime, target)
         # Keep package license files; add a machine-readable dependency inventory.
         code = "import importlib.metadata as m,json; print(json.dumps(sorted([{'name':d.metadata['Name'],'version':d.version,'license':d.metadata.get('License-Expression') or d.metadata.get('License','')} for d in m.distributions()],key=lambda d:d['name'].lower()),indent=2))"
         dependencies = subprocess.check_output([str(interpreter), "-I", "-B", "-c", code], env=env, text=True)
@@ -98,7 +119,7 @@ def prepare(output, uv):
                     "python_version": config["python"], "provenance": {"builder": actual,
                     "source": "https://github.com/astral-sh/python-build-standalone",
                     "uv_source": f"https://github.com/astral-sh/uv/tree/{config['uv']}",
-                    "lock_sha256": digest(lock)}, "files": inventory(runtime)}
+                    "lock_sha256": digest(lock), "excluded_foreign_launchers": removed_launchers}, "files": inventory(runtime)}
         (runtime / "RUNTIME.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         verify(runtime, execute=True, target_platform=sys.platform, target_arch=manifest["arch"])
         runtime.rename(output)

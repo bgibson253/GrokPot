@@ -55,6 +55,8 @@ jobs:
           version=$(python -c 'import json; print(json.load(open("package.json"))["version"])')
           python scripts/release_metadata.py --artifacts artifacts --repository "$GH_REPO" --version "$version" --output publication --prerelease "$BETA_TAG"
           cp artifacts/*.dmg artifacts/*.AppImage artifacts/*.exe artifacts/smoke-*.json publication/
+          # The source archive also carries the verified deployment-ready site.
+          cp publication/release.json website/release.json
           python scripts/source_archive.py --output "publication/GrokPot-$version-source.zip"
           cat publication/*-source.zip.sha256 >> publication/SHA256SUMS.txt
           python - <<'PY'

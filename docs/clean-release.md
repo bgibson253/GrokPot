@@ -34,3 +34,5 @@ npm run release:source -- --output /absolute/new/GrokPot-source.zip
 Run the native installer smoke on each operating system and compare the final public download's SHA-256 with its smoke evidence. Scan the exported source for credentials and personally identifying paths before uploading it. Pattern scanning supplements the allowlist and semantic seed verification; it is not a guarantee that arbitrary secrets can always be recognized.
 
 An existing installation keeps its own data. This release process does not reset the publisher's active application, clear live usage, disconnect accounts or change live permissions. A new user receives an empty profile because none of that data is distributed.
+
+The Windows x64 runtime omits four unused ARM64 pip/setuptools launcher templates before its file inventory is generated. Native x64 launchers, Python dependencies and licensing files are retained, and the installed runtime must still match its complete inventory. The exclusions are recorded in runtime provenance.

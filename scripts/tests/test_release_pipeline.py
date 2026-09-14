@@ -16,6 +16,24 @@ import source_archive
 
 
 class ReleasePipelineTests(unittest.TestCase):
+    def test_windows_runtime_prunes_only_foreign_launchers_before_inventory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            foreign = ["pip/_vendor/distlib/t64-arm.exe", "pip/_vendor/distlib/w64-arm.exe",
+                       "setuptools/cli-arm64.exe", "setuptools/gui-arm64.exe"]
+            retained = ["pip/_vendor/distlib/t64.exe", "pip/_vendor/distlib/w64.exe",
+                        "setuptools/cli-64.exe", "setuptools/gui-64.exe", "setuptools/LICENSE"]
+            for name in foreign + retained:
+                file = root / "Lib/site-packages" / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(b"unchanged fixture")
+            before = runtime_bundle.inventory(root)
+            self.assertEqual(prepare_runtime.prune_foreign_launchers(root, "darwin-arm64"), [])
+            self.assertEqual(runtime_bundle.inventory(root), before)
+            removed = prepare_runtime.prune_foreign_launchers(root, "win32-x64")
+            self.assertEqual(set(removed), {"Lib/site-packages/" + name for name in foreign})
+            self.assertEqual(runtime_bundle.inventory(root), {name: digest for name, digest in before.items() if name not in removed})
+
     def test_runtime_discovery_ignores_minor_version_aliases_and_rejects_ambiguity(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
