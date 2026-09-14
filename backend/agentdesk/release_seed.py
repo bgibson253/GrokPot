@@ -523,7 +523,9 @@ def _write_archive(path: Path, database: Path, inventory: dict[str, Any]) -> Non
         ) as output:
             shutil.copyfileobj(source, output, length=1024 * 1024)
     path.chmod(0o600)
-    with path.open("rb") as written:
+    # Windows FlushFileBuffers requires a writable handle, even after the ZIP
+    # writer has closed. Reopen without truncating the completed archive.
+    with path.open("r+b") as written:
         os.fsync(written.fileno())
 
 
