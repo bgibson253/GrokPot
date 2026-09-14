@@ -24,6 +24,8 @@ Creates a project with a name and a goal and returns its `project_id`. The proje
 | `general` | boolean | no | True for a bucket project with no Project Lead. Default false. |
 | `vercel` | boolean | no | True to link the new project to Vercel right away (a Vercel project is created for it, git-connected when it has a repo). Best effort: a failure comes back as a note. Default false. |
 
+| `cloudflare` | boolean | no | Create and link Cloudflare Pages hosting for this project; setup failures return a note. Default false. |
+
 ## Example
 
 ```json

@@ -20,7 +20,8 @@ from agentdesk.runtime import tooldocs, tools, toolkit
 # four workflow tools from v3.6 §27.4 and `vercel` from v4.0 §32.
 # wait_for_tasks adds the dependency-graph collection tool; since then email_account,
 # wallet_checkout, set_effort, media_info, cli_status, query_json and social_account.
-EXPECTED_COUNT = 47
+# Cloudflare Pages adds its own deployment tool.
+EXPECTED_COUNT = 48
 
 
 @pytest.fixture(autouse=True)

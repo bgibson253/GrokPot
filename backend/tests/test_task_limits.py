@@ -48,6 +48,8 @@ async def test_native_tools_continue_past_both_old_caps_and_stop_after_finish(da
 
 
 async def test_uncapped_runner_still_cancels(data_dir, monkeypatch):
+    # Exercise user cancellation, independent of earlier app-shutdown fixtures.
+    monkeypatch.setattr(agent_runner.orchestrator, "shutting_down", False)
     agent = db.with_session(store.create_agent, name="Cancelable", model="mock:mock")
     task = db.with_session(store.create_task, agent["id"], "Cancel", "Wait.")
     entered = asyncio.Event()

@@ -1,0 +1,102 @@
+name: Publish verified beta
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Successful all-platform Native release preparation run ID at this commit
+        required: true
+        type: string
+      tag:
+        description: Explicit beta tag (vX.Y.Z-beta.N)
+        required: true
+        default: v0.5.0-beta.1
+        type: string
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-beta
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      BUILD_RUN: ${{ inputs.build_run }}
+      BETA_TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.11.9'
+      - name: Require successful native acceptance at this exact commit
+        run: |
+          python -c 'import os; assert os.environ["BUILD_RUN"].isdigit()'
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" > build-run.json
+          python - <<'PY'
+          import json, os
+          run = json.load(open('build-run.json'))
+          assert run['conclusion'] == 'success' and run['status'] == 'completed', 'Native run did not pass'
+          assert run['head_sha'] == os.environ['GITHUB_SHA'], 'Build and publication commits differ'
+          assert run['path'] == '.github/workflows/release.yml', 'Unexpected build workflow'
+          PY
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: publication-bundle
+          path: artifacts
+          run-id: ${{ inputs.build_run }}
+          github-token: ${{ github.token }}
+      - name: Recheck native hashes and prepare public beta metadata
+        run: |
+          version=$(python -c 'import json; print(json.load(open("package.json"))["version"])')
+          python scripts/release_metadata.py --artifacts artifacts --repository "$GH_REPO" --version "$version" --output publication --prerelease "$BETA_TAG"
+          cp artifacts/*.dmg artifacts/*.AppImage artifacts/*.exe artifacts/smoke-*.json publication/
+          python scripts/source_archive.py --output "publication/GrokPot-$version-source.zip"
+          cat publication/*-source.zip.sha256 >> publication/SHA256SUMS.txt
+          python - <<'PY'
+          import json, os
+          path = 'publication/release-evidence.json'
+          data = json.load(open(path))
+          data.update(source_commit=os.environ['GITHUB_SHA'], build_run=os.environ['BUILD_RUN'])
+          open(path, 'w').write(json.dumps(data, indent=2) + '\n')
+          PY
+      - name: Publish explicitly unsigned beta
+        run: |
+          gh release create "$BETA_TAG" publication/* --target "$GITHUB_SHA" --prerelease --title "GrokPot $BETA_TAG" --notes-file docs/beta-release.md
+      - name: Download public assets and verify their complete bytes
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, urllib.request
+          from urllib.parse import quote
+          base = f'https://github.com/{os.environ["GH_REPO"]}/releases/download/{os.environ["BETA_TAG"]}/'
+          checked = []
+          for line in open('publication/SHA256SUMS.txt'):
+              digest, name = line.strip().split('  ', 1)
+              actual = hashlib.sha256()
+              size = 0
+              with urllib.request.urlopen(base + quote(name), timeout=120) as response:
+                  assert response.status == 200
+                  while chunk := response.read(1024 * 1024):
+                      actual.update(chunk)
+                      size += len(chunk)
+              assert actual.hexdigest() == digest, f'Public download differs: {name}'
+              checked.append({'file': name, 'sha256': digest, 'size_bytes': size})
+          open('publication/public-download-verification.json', 'w').write(json.dumps({'ok': True, 'assets': checked}, indent=2) + '\n')
+          print('Verified complete public downloads:', len(checked))
+          PY
+          gh release upload "$BETA_TAG" publication/public-download-verification.json
+      - name: Save verified metadata for website publication
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: verified-public-metadata
+          path: |
+            publication/release.json
+            publication/release-evidence.json
+            publication/SHA256SUMS.txt
+            publication/public-download-verification.json
+          if-no-files-found: error
+          retention-days: 30

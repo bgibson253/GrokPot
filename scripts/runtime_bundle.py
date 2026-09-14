@@ -57,8 +57,14 @@ def verify(root, *, execute=False, target_platform=None, target_arch=None):
                     "import ssl,sqlite3,ctypes,anthropic,openai,claude_agent_sdk; "
                     "assert sys.version_info >= (3,10); "
                     f"assert sys.platform == {runtime_platform!r}; "
-                    "machine=platform.machine().lower(); "
-                    f"assert {{'aarch64':'arm64','amd64':'x64','x86_64':'x64'}}.get(machine,machine) == {runtime_arch!r}")
+                    "import sysconfig,struct; "
+                    # Windows platform.machine() relies on environment variables
+                    # intentionally absent here. Check the interpreter's compiled
+                    # platform instead, including pointer width to reject x86.
+                    "compiled=sysconfig.get_platform().lower(); "
+                    "machine={'win-amd64':'x64','win-arm64':'arm64','win32':'x86'}.get(compiled,platform.machine().lower()); "
+                    "assert struct.calcsize('P') == 8, 'release Python must be 64-bit'; "
+                    f"assert {{'aarch64':'arm64','amd64':'x64','x86_64':'x64'}}.get(machine,machine) == {runtime_arch!r}, (compiled,machine)")
             subprocess.run([str(interpreter), "-I", "-B", "-c", code], cwd=scratch, env=env, check=True, timeout=30)
             subprocess.run([str(interpreter), "-I", "-B", "-m", "pip", "check"], cwd=scratch, env=env, check=True, timeout=30)
     return manifest

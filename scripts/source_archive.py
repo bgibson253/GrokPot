@@ -14,7 +14,7 @@ FILES = ['package.json', 'package-lock.json', '.gitignore', '.nvmrc', '.python-v
          'setup-mac.sh', 'update-mac.sh', 'skills-lock.json', '.gitattributes',
          'SPEC-INDEX.md', 'SPEC.md', 'SPEC-v2.md', 'SPEC-v3.md']
 DIRECTORIES = ['electron', 'backend', 'frontend', 'scripts', 'schemas', 'examples', 'docs', 'packaging',
-               '.github', 'native/speech', 'release-input']
+               '.github', 'native/speech', 'release-input', 'website']
 EXCLUDED = {'node_modules', '.venv', '__pycache__', '.pytest_cache', 'dist', '.DS_Store', 'evidence',
             '.mypy_cache', '.ruff_cache', 'test-results', 'playwright-report'}
 

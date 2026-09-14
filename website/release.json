@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "platforms": {
+    "macos": {
+      "available": false,
+      "version": "",
+      "url": "",
+      "details": ""
+    },
+    "linux": {
+      "available": false,
+      "version": "",
+      "url": "",
+      "details": ""
+    },
+    "windows": {
+      "available": false,
+      "version": "",
+      "url": "",
+      "details": ""
+    }
+  }
+}
