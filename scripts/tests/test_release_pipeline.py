@@ -23,7 +23,7 @@ class ReleasePipelineTests(unittest.TestCase):
             desired.mkdir()
             (root / 'cpython-3.11-windows-x86_64-none').mkdir()
             (root / 'cpython-3.12.10-windows-x86_64-none').mkdir()
-            self.assertEqual(prepare_runtime.downloaded_runtime(root, '3.11.15'), desired)
+            self.assertEqual(prepare_runtime.downloaded_runtime(root, '3.11.15'), desired.resolve())
             (root / 'cpython-3.11.15-another-target').mkdir()
             with self.assertRaises(ValueError):
                 prepare_runtime.downloaded_runtime(root, '3.11.15')
