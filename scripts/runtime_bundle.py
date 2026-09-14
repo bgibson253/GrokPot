@@ -38,8 +38,18 @@ def verify(root, *, execute=False, target_platform=None, target_arch=None):
     executable = "python.exe" if runtime_platform == "win32" else "bin/python3"
     if manifest.get("python") != executable or not manifest.get("provenance"):
         raise ValueError(f"runtime must declare {executable} and upstream provenance")
-    if inventory(root) != manifest.get("files"):
-        raise ValueError("runtime file inventory/hash mismatch")
+    actual_files = inventory(root)
+    expected_files = manifest.get("files")
+    if actual_files != expected_files:
+        expected_files = expected_files if isinstance(expected_files, dict) else {}
+        differences = {
+            "missing": sorted(expected_files.keys() - actual_files.keys()),
+            "added": sorted(actual_files.keys() - expected_files.keys()),
+            "changed": sorted(name for name in actual_files.keys() & expected_files.keys()
+                              if actual_files[name] != expected_files[name]),
+        }
+        summary = {kind: {"count": len(names), "examples": names[:10]} for kind, names in differences.items() if names}
+        raise ValueError("runtime file inventory/hash mismatch: " + json.dumps(summary))
     interpreter = root / executable
     if not interpreter.is_file() or not os.access(interpreter, os.X_OK):
         raise ValueError("runtime Python is missing or not executable")
