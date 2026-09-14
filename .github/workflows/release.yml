@@ -53,6 +53,8 @@ jobs:
           # GitHub has no macOS/Windows builds of security-only Python 3.11.15.
           # This interpreter bootstraps tests/uv; shipped Python stays pinned in toolchain.json.
           python-version: '3.11.9'
+      - name: Use the selected Python for all release commands
+        run: python -c "import os, sys; open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8').write('AGENTDESK_PYTHON=' + sys.executable + '\n')"
       - name: Validate requested mode
         shell: bash
         env:
