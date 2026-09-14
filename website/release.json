@@ -2,22 +2,28 @@
   "schemaVersion": 1,
   "platforms": {
     "macos": {
-      "available": false,
-      "version": "",
-      "url": "",
-      "details": ""
+      "available": true,
+      "version": "0.5.0-beta.1",
+      "url": "https://github.com/bgibson253/GrokPot/releases/download/v0.5.0-beta.1/GrokPot-0.5.0-mac-arm64.dmg",
+      "details": "macOS 13+ \u00b7 Apple silicon \u00b7 DMG \u00b7 Unsigned beta",
+      "sha256": "bf310d7d674287e8986b0e7b270bdfb5614e4f27c2da2f8ab9a93d06e87842ac",
+      "size_bytes": 529485100
     },
     "linux": {
-      "available": false,
-      "version": "",
-      "url": "",
-      "details": ""
+      "available": true,
+      "version": "0.5.0-beta.1",
+      "url": "https://github.com/bgibson253/GrokPot/releases/download/v0.5.0-beta.1/GrokPot-0.5.0-linux-x86_64.AppImage",
+      "details": "Linux x64 \u00b7 AppImage \u00b7 Beta",
+      "sha256": "d44186f7c3d5335f350335c6c02e6cd644c0686d166dae69219da845d4d08d04",
+      "size_bytes": 357970765
     },
     "windows": {
-      "available": false,
-      "version": "",
-      "url": "",
-      "details": ""
+      "available": true,
+      "version": "0.5.0-beta.1",
+      "url": "https://github.com/bgibson253/GrokPot/releases/download/v0.5.0-beta.1/GrokPot-0.5.0-win-x64.exe",
+      "details": "Windows x64 \u00b7 Installer \u00b7 Unsigned beta",
+      "sha256": "7595f958a371484e2846d339ea6a0525845c0fc8e7f42af3d87056217616444a",
+      "size_bytes": 272143764
     }
   }
 }

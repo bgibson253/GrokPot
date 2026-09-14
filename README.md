@@ -16,6 +16,8 @@ A new installation starts with **exactly two agents, Concierge and Administrator
 
 ## Install
 
+Current release: [GrokPot 0.5.0 beta.1 — installers, source and checksums](https://github.com/bgibson253/GrokPot/releases/tag/v0.5.0-beta.1).
+
 Use the [GitHub releases page](https://github.com/bgibson253/GrokPot/releases) for published assets and their SHA-256 checksums. Releases marked **pre-release / unsigned beta** have native startup checks but do not have a verified publisher signature or full clean-machine feature acceptance. Read the release notes before downloading.
 
 | Platform | Native package | Architecture |
