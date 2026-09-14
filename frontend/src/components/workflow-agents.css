@@ -1,0 +1,12 @@
+.wf-agent-palette { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.wf-agent-palette-head, .wf-agent-list { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wf-agent-palette-head .input { width: 180px; }
+.wf-agent-list { margin-top: 8px; max-height: 100px; overflow-y: auto; }
+.wf-agent-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--bg-raised, #242832); border: 1px solid var(--border); color: inherit; border-radius: 8px; padding: 7px 10px; cursor: grab; }
+.wf-agent-chip:active { cursor: grabbing; }
+.wf-canvas-drop { outline: 2px dashed var(--accent, #8b9cff); outline-offset: -4px; }
+.wf-editor { container-type: inline-size; }
+@container (max-width: 700px) {
+  .wf-stage { grid-template-columns: minmax(0, 1fr); }
+  .wf-inspector { max-height: none; }
+}

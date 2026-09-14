@@ -1,0 +1,905 @@
+/* v3 — Frontend stream F1 styles (settings & project surfaces).
+   Every class here is prefixed `f1-` so it cannot collide with the shared
+   sheet or with stream F2. Shared primitives (.btn, .chip, .input, .table,
+   .section-title, .tab-head, .field-block) are reused as they are. */
+
+/* ---- shared bits -------------------------------------------------------- */
+
+.f1-rule {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 14px 0 10px;
+}
+
+.f1-status-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 4px 0 6px;
+}
+
+.f1-log {
+  margin: 6px 0;
+  padding: 8px;
+  max-height: 160px;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--fg-dim);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.f1-pencil {
+  border: 1px solid transparent;
+  background: none;
+  color: var(--fg-mute);
+  cursor: pointer;
+  border-radius: var(--radius);
+  padding: 0 4px;
+  line-height: 1.4;
+  font-size: 12px;
+}
+.f1-pencil:hover {
+  color: var(--fg);
+  border-color: var(--line-2);
+}
+
+/* ---- memory (§1) -------------------------------------------------------- */
+
+.f1-mem {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.f1-mem-search {
+  max-width: 240px;
+}
+
+.f1-mem-scope {
+  max-width: 260px;
+}
+
+.f1-mem-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.f1-mem-row {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.f1-mem-row-pin {
+  border-color: var(--line-2);
+  background: var(--bg-3);
+}
+
+.f1-mem-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.f1-mem-content {
+  color: var(--fg-dim);
+}
+
+.f1-mem-star {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--fg-mute);
+  font-size: 13px;
+  line-height: 1;
+  padding: 0 2px;
+}
+.f1-mem-star:hover:not(:disabled) {
+  color: var(--fg);
+}
+.f1-mem-star-on {
+  color: var(--yellow);
+}
+.f1-mem-star:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.f1-mem-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--bg-3);
+  padding: 8px;
+}
+
+.f1-mem-text {
+  resize: vertical;
+  min-height: 54px;
+  line-height: 1.45;
+}
+
+/* ---- skill proposals (§2) ---------------------------------------------- */
+
+.f1-prop-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  padding: 8px;
+  margin-bottom: 12px;
+}
+
+.f1-prop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-3);
+  padding: 8px;
+}
+
+.f1-prop-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.f1-prop-why {
+  color: var(--fg-dim);
+}
+
+.f1-prop-preview {
+  margin: 0;
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--fg-mute);
+  max-height: 72px;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---- tasks (§4) --------------------------------------------------------- */
+
+.f1-task-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.f1-task-actions .btn + .btn {
+  margin-left: 4px;
+}
+.f1-task-actions .error {
+  margin-top: 4px;
+  white-space: normal;
+  text-align: left;
+}
+
+/* The v3 task status the shared sheet does not know about. */
+.chip-cancelled {
+  background: rgba(109, 123, 140, 0.18);
+  color: var(--fg-mute);
+  border-color: var(--line-2);
+}
+
+/* ---- budgets (§5) ------------------------------------------------------- */
+
+.f1-budget {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.f1-budget-track {
+  display: inline-block;
+  width: 72px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg-4);
+  overflow: hidden;
+}
+
+.f1-budget-fill {
+  display: block;
+  height: 100%;
+  background: var(--green);
+  transition: width 0.2s ease;
+}
+
+.f1-budget-warn .f1-budget-fill {
+  background: var(--yellow);
+}
+.f1-budget-warn .mono {
+  color: var(--yellow);
+}
+
+.f1-budget-over .f1-budget-fill {
+  background: var(--red);
+}
+.f1-budget-over .mono {
+  color: var(--red);
+}
+
+.f1-budget-none .mono {
+  color: var(--fg-dim);
+}
+
+.f1-budget-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.f1-budget-input {
+  width: 90px;
+}
+
+/* ---- project header bar (§4 / §5 / §9) ---------------------------------- */
+
+.f1-proj-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---- templates (§12) ---------------------------------------------------- */
+
+.f1-tpl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.f1-tpl-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+}
+
+.f1-tpl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.f1-tpl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  color: var(--fg);
+  cursor: pointer;
+  font: inherit;
+}
+.f1-tpl-card:hover {
+  border-color: var(--line-2);
+  background: var(--bg-3);
+}
+.f1-tpl-card-on {
+  border-color: var(--accent);
+  background: var(--bg-3);
+}
+
+.f1-tpl-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ---- add-agent dialog (§12) --------------------------------------------- */
+
+.f1-aad-prompt {
+  resize: vertical;
+  min-height: 110px;
+  line-height: 1.45;
+}
+
+.f1-aad-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 200px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  padding: 4px;
+}
+
+/* ---- tools workbench (§21, tiles in §23) -------------------------------- */
+
+.f1-chip-kind {
+  background: var(--bg-4);
+}
+.f1-chip-kind-administrator {
+  color: #ffd7a1;
+  border-color: #6a5330;
+}
+.f1-chip-kind-concierge {
+  color: #d9c2ff;
+  border-color: #4d3a70;
+}
+
+/* operate_agentdesk action catalogue */
+.f1-tool-ops {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  max-height: 260px;
+  overflow: auto;
+}
+
+.f1-tool-op-area {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.f1-tool-op {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-left: 8px;
+  min-width: 0;
+}
+
+.f1-tool-op-name {
+  color: var(--fg-dim);
+}
+
+.f1-tool-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 4px 0 8px;
+  min-width: 0;
+}
+
+/* Editor bits */
+.f1-tool-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.f1-tool-kv-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: 4px;
+}
+
+.f1-tool-in {
+  width: 100%;
+  min-width: 0;
+}
+
+.f1-tool-url {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 4px;
+}
+
+.f1-tool-method {
+  width: 100%;
+}
+
+.f1-tool-body {
+  resize: vertical;
+  min-height: 62px;
+  line-height: 1.45;
+}
+
+.f1-tool-params td {
+  padding: 3px 5px;
+}
+
+.f1-tool-schema,
+.f1-tool-out {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--fg-dim);
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.f1-tool-test {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--bg-3);
+  padding: 8px;
+}
+
+/* Agent card row + popover */
+.f1-tools-row .chip-tool {
+  background: rgba(53, 208, 127, 0.12);
+  border-color: #2e6047;
+  color: #b5f0d5;
+}
+
+.f1-tools-pop {
+  /* Wide enough for four small tiles per row. */
+  width: min(520px, 92vw);
+}
+
+.f1-tools-pop-sec {
+  position: sticky;
+  top: -6px;
+  margin: 4px 0 0;
+  padding: 3px 0;
+  background: var(--bg-2);
+  color: var(--fg-dim);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--line);
+}
+.f1-tools-pop-sec:first-child {
+  margin-top: 0;
+}
+
+/* ---- v3.2 §23 — tools as tiles ------------------------------------------ */
+
+/* Filter bar: section chips on the left, search on the right. */
+.f1-tile-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0 2px;
+  min-width: 0;
+}
+
+.f1-tile-search {
+  width: min(220px, 100%);
+}
+
+.f1-tile-groups {
+  margin: 2px 0 4px;
+}
+
+/* A chip that is a button (section / group filters). */
+.f1-chip-btn {
+  background: var(--bg-3);
+  color: var(--fg-dim);
+  font-family: inherit;
+  padding: 2px 8px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.f1-chip-btn:hover {
+  background: var(--bg-4);
+  color: var(--fg);
+}
+.f1-chip-btn-on {
+  border-color: var(--accent);
+  background: #16233c;
+  color: #cfe1ff;
+}
+.f1-chip-btn .muted {
+  margin-left: 3px;
+  font-size: 9.5px;
+}
+
+.f1-tile-sec {
+  min-width: 0;
+}
+
+.f1-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr));
+  gap: 6px;
+  margin: 2px 0 6px;
+  min-width: 0;
+}
+.f1-tile-grid-sm {
+  grid-template-columns: repeat(auto-fill, minmax(min(88px, 100%), 1fr));
+}
+
+/* One tile: the icon and the title, nothing else. */
+.f1-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  height: 96px;
+  min-width: 0;
+  padding: 9px 6px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  color: var(--fg);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.f1-tile-with-usage {
+  height: auto;
+  min-height: 116px;
+}
+.f1-tile:hover {
+  background: var(--bg-3);
+  border-color: var(--line-2);
+}
+.f1-tile-on {
+  border-color: var(--accent);
+  background: var(--bg-3);
+  outline: 1px solid var(--accent);
+  outline-offset: -2px;
+}
+/* §23: dimmed when the tool is switched off. */
+.f1-tile-off {
+  opacity: 0.45;
+}
+.f1-tile-sm {
+  height: 80px;
+  padding: 7px 5px 6px;
+}
+.f1-tile-new {
+  border-style: dashed;
+  color: var(--fg-dim);
+}
+
+.f1-tile-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  font-size: 28px;
+  line-height: 1;
+}
+.f1-tile-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.f1-tile-sm .f1-tile-icon {
+  width: 24px;
+  height: 24px;
+  font-size: 21px;
+}
+.f1-tile-icon-lg {
+  width: 40px;
+  height: 40px;
+  font-size: 34px;
+}
+
+.f1-tile-title {
+  width: 100%;
+  color: var(--fg-dim);
+  font-size: 11px;
+  line-height: 1.25;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.f1-tile:hover .f1-tile-title,
+.f1-tile-on .f1-tile-title {
+  color: var(--fg);
+}
+
+/* Needs approval (§23) — the title attribute explains it. */
+.f1-tile-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--yellow);
+}
+
+.f1-tile-box {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  margin: 0;
+}
+
+/* A tile whose checkbox cannot be changed (scope-all, or off globally). */
+.f1-tile-locked {
+  cursor: default;
+}
+.f1-tile-locked:hover {
+  background: var(--bg-2);
+  border-color: var(--line);
+}
+
+/* ---- detail drawer ------------------------------------------------------- */
+
+.f1-tool-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 8px 0 4px;
+  padding: 9px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+}
+
+.f1-tool-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.f1-tool-drawer-id {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.f1-tool-drawer-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.f1-tool-drawer-title .strong {
+  font-size: 14px;
+}
+
+.f1-tool-drawer-meta {
+  gap: 10px;
+}
+
+.f1-tool-drawer-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.f1-tool-drawer-body {
+  min-width: 0;
+}
+
+.f1-tool-about {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.f1-tool-about .markdown {
+  max-width: 76ch;
+}
+
+/* Raw TOOL.md editor */
+.f1-tool-md {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.f1-tool-mdbox {
+  min-height: 220px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+/* Title + emoji inputs at the top of the editor */
+.f1-tool-idrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 64px minmax(0, 140px);
+  gap: 4px;
+}
+@media (max-width: 640px) {
+  .f1-tool-idrow {
+    grid-template-columns: minmax(0, 1fr) 64px;
+  }
+}
+
+.f1-tool-emoji {
+  width: 64px;
+  text-align: center;
+  font-size: 15px;
+}
+
+.f1-tool-icon-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.f1-tool-icon-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.f1-tool-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* Search box inside the agent popover */
+.f1-tools-pop-search {
+  padding: 6px 8px 0;
+}
+.f1-tools-pop-search .f1-tile-search {
+  width: 100%;
+}
+
+/* v3.3 accounts ------------------------------------------------------------ */
+/* Several subscriptions per provider (SPEC-v3 §24): the Accounts block on a
+   provider card in Settings ▸ Models. */
+
+.f1-acc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+
+.f1-acc-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.f1-acc-head .lbl {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10.5px;
+  color: var(--fg-mute);
+}
+
+.f1-acc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.f1-acc-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  min-width: 0;
+}
+.f1-acc-row-off {
+  opacity: 0.62;
+}
+
+.f1-acc-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.f1-acc-main .btn {
+  flex: 0 0 auto;
+}
+
+.f1-acc-name {
+  max-width: 40%;
+}
+
+.f1-acc-key {
+  color: var(--fg-mute);
+  max-width: 45%;
+}
+
+/* Name + paste-and-go key, one line on a wide card and stacked when narrow. */
+.f1-acc-add {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  min-width: 0;
+}
+
+.f1-acc-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.f1-acc-add-row .input {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.f1-acc-add-name {
+  flex: 0 1 130px;
+}
+.f1-acc-add .link-btn {
+  margin-left: 0;
+  align-self: flex-start;
+}
+
+.f1-acc-strategy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.f1-acc-strategy .select {
+  flex: 0 1 260px;
+}
+.f1-acc-help {
+  flex: 1 1 100%;
+  margin-top: -1px;
+}

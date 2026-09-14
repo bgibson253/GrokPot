@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentdesk.local/schemas/package-preview.schema.json",
+  "title": "Offline adpkg preview; not a runtime import API",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "preview_format",
+    "manifest",
+    "manifest_sha256",
+    "package_sha256",
+    "signature_status",
+    "signer",
+    "permissions_enforced",
+    "runtime_activation"
+  ],
+  "properties": {
+    "preview_format": {
+      "const": 1
+    },
+    "manifest": {
+      "$ref": "skill-package.schema.json"
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "package_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "signature_status": {
+      "enum": [
+        "source",
+        "unsigned",
+        "verified"
+      ]
+    },
+    "signer": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "permissions_enforced": {
+      "const": false
+    },
+    "runtime_activation": {
+      "const": "unsupported"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "signature_status": {
+            "const": "verified"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "signer": {
+            "type": "string"
+          },
+          "package_sha256": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "signer": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "signature_status": {
+            "const": "source"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "package_sha256": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "package_sha256": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

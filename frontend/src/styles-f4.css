@@ -1,0 +1,379 @@
+/* v4.0 — Frontend stream F4 styles (Vercel deployments, SPEC-v3 §32).
+   Same dark, compact language as styles.css; tokens come from :root there.
+   Everything is prefixed `dep-` / `deploy-` / `vc-` so nothing collides. */
+
+/* ---- state dot + pill ------------------------------------------------------ */
+
+/* The dot alone rides in the header chip and the overview card; the pill wraps
+   it with the state's name in the Deploy tab. */
+.dep-dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fg-mute);
+  vertical-align: middle;
+}
+.dep-dot-QUEUED,
+.dep-dot-INITIALIZING,
+.dep-dot-BUILDING {
+  background: var(--yellow);
+  box-shadow: 0 0 5px rgba(245, 196, 81, 0.7);
+  animation: dep-pulse 1.2s ease-in-out infinite;
+}
+.dep-dot-READY {
+  background: var(--green);
+  box-shadow: 0 0 5px rgba(53, 208, 127, 0.6);
+}
+.dep-dot-ERROR {
+  background: var(--red);
+  box-shadow: 0 0 5px rgba(239, 90, 90, 0.6);
+}
+.dep-dot-CANCELED,
+.dep-dot-UNKNOWN {
+  background: var(--fg-mute);
+}
+@keyframes dep-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+.dep-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  font-size: 10.5px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+  text-transform: lowercase;
+}
+.dep-state-QUEUED,
+.dep-state-INITIALIZING,
+.dep-state-BUILDING {
+  color: #ffe6a8;
+  border-color: #6a5330;
+  background: #2a2314;
+}
+.dep-state-QUEUED .dep-dot,
+.dep-state-INITIALIZING .dep-dot,
+.dep-state-BUILDING .dep-dot {
+  background: var(--yellow);
+  animation: dep-pulse 1.2s ease-in-out infinite;
+}
+.dep-state-READY {
+  color: #b5f0d5;
+  border-color: #2e6047;
+  background: #10281d;
+}
+.dep-state-READY .dep-dot {
+  background: var(--green);
+}
+.dep-state-ERROR {
+  color: #ffb4b4;
+  border-color: #6a2d2d;
+  background: #2b1616;
+}
+.dep-state-ERROR .dep-dot {
+  background: var(--red);
+}
+.dep-state-CANCELED,
+.dep-state-UNKNOWN {
+  color: var(--fg-mute);
+  border-color: var(--line-2);
+}
+
+/* ---- project header chip --------------------------------------------------- */
+
+/* Twin of .repo-chip: the production host with the latest state as the dot. */
+.deploy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  min-width: 0;
+  padding: 1px 8px;
+  background: var(--bg-3);
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  color: var(--fg-dim);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.deploy-chip:hover {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+.deploy-chip-empty {
+  border-style: dashed;
+}
+
+/* Overview card: "● Live: host". */
+.proj-live .dep-dot {
+  width: 6px;
+  height: 6px;
+}
+
+/* ---- the Deploy tab -------------------------------------------------------- */
+
+.dep-cta,
+.dep-link,
+.dep-card {
+  display: grid;
+  gap: 6px;
+}
+.dep-url-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.dep-url-line .link {
+  max-width: 100%;
+}
+
+/* ---- deployments list ------------------------------------------------------ */
+
+.dep-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+/* state | target | url | who/when | actions — one column on narrow panes. */
+.dep-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  min-width: 0;
+}
+.dep-row:last-child {
+  border-bottom: none;
+}
+.dep-row:hover {
+  background: var(--bg-3);
+}
+.dep-row-active {
+  box-shadow: inset 2px 0 0 var(--yellow);
+}
+.dep-target {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.dep-target-production {
+  color: #b5f0d5;
+  border-color: #2e6047;
+}
+.dep-target-preview {
+  color: #b9d4ff;
+  border-color: #33507a;
+}
+.dep-url {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.dep-url .link {
+  max-width: 100%;
+}
+.dep-who {
+  white-space: nowrap;
+}
+.dep-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.dep-row-err,
+.dep-row-logs {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.dep-logs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.dep-logs .link {
+  align-self: flex-start;
+}
+.dep-log {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--fg-dim);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---- environment variables / domains --------------------------------------- */
+
+/* key | targets | type | updated | actions */
+.dep-env-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  min-width: 0;
+}
+.dep-env-row:last-child {
+  border-bottom: none;
+}
+.dep-env-row:hover {
+  background: var(--bg-3);
+}
+.dep-env-targets-cell {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.dep-env-form {
+  gap: 6px;
+}
+.dep-env-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 6px;
+}
+.dep-env-targets {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* name | verified | redirect */
+.dep-domain-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: center;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  min-width: 0;
+}
+.dep-domain-row:last-child {
+  border-bottom: none;
+}
+.dep-domain-row:hover {
+  background: var(--bg-3);
+}
+.dep-domain-row .link {
+  justify-self: start;
+  max-width: 100%;
+}
+.dep-domain-form .btn {
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .dep-row,
+  .dep-env-row,
+  .dep-domain-row,
+  .dep-env-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dep-actions {
+    justify-content: flex-start;
+  }
+  .dep-who {
+    white-space: normal;
+  }
+  /* Grid items stretch by default; pills and chips keep their own width. */
+  .dep-row > .dep-state,
+  .dep-domain-row > .chip,
+  .dep-env-row > .muted {
+    justify-self: start;
+  }
+}
+
+/* ---- Settings ▸ General ▸ Vercel -------------------------------------------- */
+
+/* Negative margin + padding so the focus ring sits just outside the content. */
+.vc-block {
+  border-radius: var(--radius);
+  padding: 4px 6px;
+  margin: -4px -6px;
+  transition: box-shadow 300ms ease;
+}
+/* Deep link from the Deploy tab: a brief glow so the eye lands on the block. */
+.vc-focus {
+  box-shadow: 0 0 0 2px var(--accent);
+  animation: vc-glow 1.8s ease-out forwards;
+}
+@keyframes vc-glow {
+  0% {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  70% {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+.vc-scope {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  max-width: 420px;
+}
+
+/* Project header: the breadcrumb keeps its words; the workspace path is the one thing
+   that gives way (it is only a hint, and the title says which project this is). */
+.focus-head .crumbs {
+  flex: 0 1 auto;
+  min-width: 120px;
+}
+.focus-head .crumbs > .strong {
+  max-width: 260px;
+}
+.focus-head > .mono.ellipsis {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 34%;
+}
+.focus-head .repo-chip,
+.focus-head .deploy-chip {
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+.focus-head .repo-chip-empty,
+.focus-head .deploy-chip-empty {
+  flex-shrink: 0;
+}

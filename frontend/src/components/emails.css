@@ -1,0 +1,11 @@
+.emails-pane { padding: 8px 0; min-height: 0; }
+.emails-pane h2, .emails-pane h3 { margin: 0 0 10px; }
+.email-card { border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin: 16px 0; }
+.email-card > .btn, .email-card .card-skills, .email-card .card-tools { margin-top: 12px; }
+.email-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.email-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.email-heading .input { flex: 1; min-width: 120px; }
+.email-account { border-top: 1px solid var(--line); padding: 14px 0; overflow-wrap: anywhere; }
+.email-add-login { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 14px 0; }
+.email-add-login h4 { margin: 0 0 8px; }
+.email-add-login > .btn { margin-top: 12px; }

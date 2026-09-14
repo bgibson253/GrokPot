@@ -1,0 +1,23 @@
+{
+  "recorded": "2026-09-12",
+  "status": "Two Backend-confirmed baseline failures; other historical failures are unclassified and still fail the gate.",
+  "provenance": {
+    "owner": "GrokPot Backend Coder",
+    "report": "backend/reliability-handoff/REPORT.md",
+    "evidence": "backend/reliability-baseline.log",
+    "evidence_sha256": "3c6d6ef2bec7537c7630b5c0e54ac0de590de0eda3527568e9842ba241ef1cc6",
+    "signature_source": "Exact assertion text from the owner baseline log (pytest E-prefix removed); no test rerun or automatic acceptance."
+  },
+  "failures": [
+    {
+      "nodeid": "tests/test_chatgpt.py::test_status_when_codex_is_missing",
+      "phase": "call",
+      "message": "AssertionError: assert {'app_server'... 'error', ...} == {'app_server'... 'error', ...}\n  \n  Extra items in the left set:\n  'rate_limits'\n  Use -v to get more diff"
+    },
+    {
+      "nodeid": "tests/test_chatgpt.py::test_the_call_context_is_normal_when_unset",
+      "phase": "call",
+      "message": "AssertionError: assert {'agent_id': ...k_id': 4, ...} == {'agent_id': ...k_id': 4, ...}\n  \n  Omitting 5 identical items, use -vv to show\n  Left contains 1 more item:\n  {'effort': ''}\n  Use -v to get more diff"
+    }
+  ]
+}

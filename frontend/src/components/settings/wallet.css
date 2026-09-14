@@ -1,0 +1,17 @@
+.wallet-address-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+  margin-block: 8px;
+}
+
+.wallet-address-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wallet-address-field .lbl {
+  white-space: normal;
+}

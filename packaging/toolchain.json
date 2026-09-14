@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "uv": "0.12.13",
+  "python": "3.11.15",
+  "inputs": {
+    "backend/pyproject.toml": "28b41be6c64179e114557daeab332cf7b54c048641b1cbc8f120b02fb38fc020",
+    "backend/requirements.lock": "3c42b07cddf81421b60a3624a7fd5a172ffd68ee8216d10adbe9c7f37013e434",
+    "packaging/runtime-tools.in": "121a555c89c87b9c97895669afe57ac8c3161f5884f9e46e3ace3b2efdbc113c"
+  },
+  "targets": {
+    "darwin-arm64": {
+      "lockSha256": "88b337f21194e8d587d0946a78a5ed10cc6e7458c057cb9a828b1c5d3005eefb"
+    },
+    "linux-x64": {
+      "lockSha256": "5f475e0608ebdf0355ea6517fd311a0564df52e78ab167458ca4e9ad4dc3d291"
+    },
+    "win32-x64": {
+      "lockSha256": "ec7b97427939b2cf8f1854fe7f9b76c81367b47f4002bfa90985e9bcba8ab292"
+    }
+  }
+}

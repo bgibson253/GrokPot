@@ -1,0 +1,29 @@
+
+# Generated macOS speech helper and compiler cache
+native/bin/
+native/.module-cache/
+native/whisper/
+
+# Local dependencies, generated packages and private development evidence.
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+frontend/dist/
+release/
+.release-work/
+evidence/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+*.p12
+*.pfx
+*.key
+*.pem
+*.log
+.vercel/

@@ -1,0 +1,354 @@
+/* v3.8 — Frontend stream F3 styles (built-in local models, SPEC-v3 §30).
+   Same dark, compact language as styles.css; tokens come from :root there. */
+
+/* ---- card ---------------------------------------------------------------- */
+
+.lm-card .prov-body {
+  gap: 8px;
+}
+.lm-hardware {
+  padding: 2px 0;
+}
+.lm-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.lm-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-dim);
+}
+.lm-section-note {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.lm-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.lm-binary {
+  max-width: 320px;
+}
+.lm-link-left {
+  margin-left: 0;
+  align-self: flex-start;
+}
+.lm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.lm-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+
+/* ---- progress bars ------------------------------------------------------- */
+
+.lm-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.lm-progress {
+  flex: 1 1 120px;
+  min-width: 80px;
+  height: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  overflow: hidden;
+  position: relative;
+}
+.lm-progress-fill {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 200ms linear;
+}
+.lm-progress-indeterminate .lm-progress-fill {
+  position: absolute;
+  left: 0;
+  width: 30%;
+  animation: lm-slide 1.2s ease-in-out infinite;
+}
+@keyframes lm-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+.lm-progress-text {
+  font-size: 11px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- fit badges ---------------------------------------------------------- */
+
+.lm-fit {
+  font-size: 10.5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  white-space: nowrap;
+  justify-self: start;
+}
+.fit-fits {
+  color: #9ff0c4;
+  border-color: #1f5c3c;
+  background: #10281d;
+}
+.fit-tight {
+  color: #f6d78a;
+  border-color: #5c4a1c;
+  background: #2a2314;
+}
+.fit-too_big {
+  color: #ffb4b4;
+  border-color: #6a2d2d;
+  background: #2b1616;
+}
+
+/* ---- catalog / model rows ------------------------------------------------ */
+
+.lm-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lm-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+}
+.lm-row-have {
+  border-color: #1f5c3c;
+}
+.lm-row-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.lm-row-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.lm-row-chips {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.lm-row-action {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+.lm-row-progress {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lm-row-err {
+  grid-column: 1 / -1;
+}
+@media (max-width: 720px) {
+  .lm-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lm-row-chips,
+  .lm-row-action {
+    justify-content: flex-start;
+  }
+  .lm-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- running now (v3.9 §31: the server pool) ------------------------------- */
+
+.lm-pool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lm-pool-bar {
+  flex: 1 1 160px;
+  min-width: 120px;
+  max-width: 360px;
+  height: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.lm-pool-fill {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 300ms ease;
+}
+.lm-pool-warn .lm-pool-fill {
+  background: var(--yellow);
+}
+.lm-pool-warn .lm-pool-text {
+  color: #f6d78a;
+}
+.lm-pool-text {
+  font-size: 11px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.lm-instances {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+/* name + port | status | actions; one column on narrow panes (like .lm-row) */
+.lm-instance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+}
+.lm-instance-running {
+  border-color: #1f5c3c;
+}
+.lm-instance-error {
+  border-color: #6a2d2d;
+}
+.lm-instance-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.lm-instance-detail {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.lm-instance-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lm-line .toggle,
+.lm-row-action .toggle {
+  white-space: nowrap;
+}
+.lm-mem-over {
+  color: #f6d78a;
+  border-color: #5c4a1c;
+}
+@media (max-width: 720px) {
+  .lm-instance {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lm-instance-status {
+    justify-content: flex-start;
+  }
+}
+.lm-lastline {
+  max-width: 100%;
+}
+.lm-log {
+  margin: 2px 0 0;
+  padding: 6px 8px;
+  max-height: 160px;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--fg-dim);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---- advanced ---------------------------------------------------------------- */
+
+.lm-advanced {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.lm-advanced > summary {
+  cursor: pointer;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-dim);
+  list-style: none;
+}
+.lm-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.lm-advanced > summary::before {
+  content: '▸ ';
+}
+.lm-advanced[open] > summary::before {
+  content: '▾ ';
+}
+.lm-advanced > .toggle {
+  margin-top: 6px;
+}
+
+/* Long labels ("Use a llama-server I already have") do not fit the 150px label
+   column of .field-block — stack label over control inside the card instead. */
+.lm-stack .field-block {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+}
+.lm-stack .field-block .lbl {
+  width: auto;
+  min-width: 0;
+}
+.lm-stack .field-ctl {
+  width: 100%;
+}
+.lm-stack .field-ctl input.input {
+  width: 100%;
+  box-sizing: border-box;
+}

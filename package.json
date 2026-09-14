@@ -1,0 +1,211 @@
+{
+  "name": "agentdesk",
+  "productName": "GrokPot",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Desktop multi-agent program: Concierge \u2192 Administrator \u2192 Projects \u2192 Agents",
+  "main": "electron/main.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n backend,vite,electron -c blue,magenta,green \"npm:dev:backend\" \"npm:dev:frontend\" \"npm:dev:electron\"",
+    "dev:backend": "cd backend && node ../scripts/python.cjs -m agentdesk --port 8765",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:electron": "npm run build:speech && wait-on tcp:127.0.0.1:5173 && cross-env-shell AGENTDESK_DEV=1 electron .",
+    "build": "npm run build:speech && npm --prefix frontend run build",
+    "lint": "npm --prefix frontend run lint",
+    "typecheck": "npm --prefix frontend run typecheck",
+    "start": "npm run build && electron .",
+    "dist": "node scripts/package-release.cjs",
+    "check": "bash scripts/check.sh",
+    "doctor": "node scripts/python.cjs scripts/doctor.py",
+    "setup": "bash setup-mac.sh",
+    "update": "bash update-mac.sh",
+    "postinstall": "npm --prefix frontend ci --no-audit --no-fund",
+    "skill": "node scripts/python.cjs scripts/adpkg.py",
+    "tool:lint": "node scripts/python.cjs scripts/tool-lint.py backend/agentdesk/tooldocs && node scripts/python.cjs scripts/tool-lint.py --strict examples/tools",
+    "skills:verify": "node scripts/skills-verify.mjs",
+    "version:check": "node scripts/version-sync.mjs --check",
+    "mcp:export": "node scripts/python.cjs scripts/mcp-export.py",
+    "mcp:check": "node scripts/python.cjs scripts/mcp-check.py",
+    "release:smoke": "node scripts/python.cjs scripts/release_smoke.py",
+    "release:check": "node scripts/release-config.mjs",
+    "test:tooling": "node scripts/python.cjs -m unittest discover -s scripts/tests -v && node --test scripts/tests/test_release_hooks.cjs",
+    "build:speech": "node scripts/build-speech.cjs",
+    "dist:mac": "node scripts/package-release.cjs --mac",
+    "dist:linux": "node scripts/package-release.cjs --linux",
+    "dist:win": "node scripts/package-release.cjs --win",
+    "setup:voice": "node scripts/setup-voice.cjs",
+    "release:runtime": "node scripts/python.cjs scripts/prepare_runtime.py",
+    "release:seed": "node scripts/python.cjs scripts/prepare_seed.py",
+    "release:build": "node scripts/package-release.cjs",
+    "release:metadata": "node scripts/python.cjs scripts/release_metadata.py",
+    "release:source": "node scripts/python.cjs scripts/source_archive.py"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "44.3.0",
+    "electron-builder": "^26.15.3",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.agentdesk.app",
+    "productName": "GrokPot",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "backend/agentdesk",
+        "to": "backend/agentdesk",
+        "filter": [
+          "**/*.py",
+          "**/*.json",
+          "**/*.txt",
+          "**/*.md",
+          "!**/__pycache__/**"
+        ]
+      },
+      {
+        "from": "backend/requirements.txt",
+        "to": "backend/requirements.txt"
+      },
+      {
+        "from": "frontend/dist",
+        "to": "frontend/dist"
+      },
+      {
+        "from": "backend/requirements.lock",
+        "to": "backend/requirements.lock"
+      },
+      {
+        "from": "release-input/clean-seed.zip",
+        "to": "release/clean-seed.zip"
+      },
+      {
+        "from": "release-input/seed-verification.json",
+        "to": "release/seed-verification.json"
+      },
+      {
+        "from": "scripts/adpkg.py",
+        "to": "scripts/adpkg.py"
+      },
+      {
+        "from": "scripts/package_contract.py",
+        "to": "scripts/package_contract.py"
+      },
+      {
+        "from": "scripts/tool_lint.py",
+        "to": "scripts/tool_lint.py"
+      },
+      {
+        "from": "schemas/skill-package.schema.json",
+        "to": "schemas/skill-package.schema.json"
+      },
+      {
+        "from": "schemas/tool-manifest.schema.json",
+        "to": "schemas/tool-manifest.schema.json"
+      },
+      {
+        "from": "schemas/package-preview.schema.json",
+        "to": "schemas/package-preview.schema.json"
+      }
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "darkModeSupport": true,
+      "minimumSystemVersion": "13.0.0",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "GrokPot uses the microphone when you choose voice input.",
+        "NSCameraUsageDescription": "GrokPot uses the camera only while you turn it on in the Concierge chat, to show the Concierge what you see."
+      },
+      "extraResources": [
+        {
+          "from": "native/bin",
+          "to": "native/bin",
+          "filter": [
+            "agentdesk-speech"
+          ]
+        },
+        {
+          "from": "native/whisper",
+          "to": "native/whisper",
+          "filter": [
+            "whisper-cli",
+            "ggml-small.en-q5_1.bin",
+            "LICENSE"
+          ]
+        }
+      ],
+      "hardenedRuntime": true,
+      "notarize": true,
+      "entitlements": "packaging/entitlements.mac.plist",
+      "entitlementsInherit": "packaging/entitlements.mac.plist",
+      "icon": "packaging/icons/icon.png"
+    },
+    "beforePack": "scripts/before-pack.cjs",
+    "afterPack": "scripts/after-pack.cjs",
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Development",
+      "executableName": "grokpot",
+      "maintainer": "GrokPot <Grokpot@proton.me>",
+      "icon": "packaging/icons/icon.png"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "packaging/icons/icon.png"
+    },
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "publish": null,
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "GrokPot"
+    }
+  },
+  "packageManager": "npm@11.12.1",
+  "author": {
+    "name": "GrokPot",
+    "email": "Grokpot@proton.me"
+  },
+  "homepage": "https://GrokPot.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bgibson253/GrokPot.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bgibson253/GrokPot/issues"
+  }
+}

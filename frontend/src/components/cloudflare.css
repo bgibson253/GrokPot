@@ -1,0 +1,8 @@
+.cf-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.cf-row > .input { flex: 1; min-width: 180px; }
+.cf-panel > .field { margin-top: 20px; }
+.cf-panel h4 { margin-top: 24px; }
+.cf-panel > .input { margin: 12px 0; }
+.cf-table { max-width: 100%; overflow-x: auto; }
+.cf-table .table { width: 100%; }
+.cf-table .link { overflow-wrap: anywhere; text-align: left; }

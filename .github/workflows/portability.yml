@@ -1,0 +1,38 @@
+name: Platform compatibility
+# Prepared alongside the existing quality gate; requires a linked Git repository.
+on:
+  pull_request:
+  push:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      AGENTDESK_DATA_DIR: ${{ github.workspace }}/.release-work/platform-data
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version-file: .python-version
+      - run: npm ci --no-audit --no-fund
+      # requirements.lock describes only the existing macOS arm64 environment.
+      - run: python -m pip install -r backend/requirements.txt
+      - run: node --test scripts/tests/test_release_hooks.cjs
+      - run: python -m unittest discover -s scripts/tests -p test_platform_runtime.py -v
+      - run: python -m pytest -q -p no:cacheprovider tests/test_process_portability.py
+        working-directory: backend
+      - run: npm run release:check
+      - run: npm run build

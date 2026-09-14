@@ -1,0 +1,25 @@
+.extension-import { min-width: 0; }
+.extension-import h4 { margin: 0; }
+.extension-import fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.extension-import legend { font-weight: 600; margin-bottom: 8px; }
+.extension-modes, .extension-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.extension-modes label { display: flex; gap: 6px; align-items: center; }
+.extension-drop { border: 2px dashed var(--border); border-radius: 8px; padding: 16px; margin-top: 12px; }
+.extension-drop.dragging { border-color: var(--accent); }
+.extension-drop input { display: block; margin-top: 12px; width: 100%; min-width: 0; }
+.extension-value { display: grid; gap: 8px; margin-top: 12px; }
+.extension-preview { border: 1px solid var(--border); padding: 12px; border-radius: 8px; overflow-wrap: anywhere; }
+.extension-preview label { display: grid; gap: 8px; }
+.extension-import :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.extension-import .extension-actions { justify-content: flex-end; }
+/* Search registries (GitHub + mcp.so, ranked by GitHub stars). */
+.registry-search { display: grid; gap: 10px; margin-top: 12px; }
+.registry-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.registry-bar .input { flex: 1 1 240px; min-width: 0; }
+.registry-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 380px; overflow: auto; }
+.registry-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.registry-stars { font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 4.5em; }
+.registry-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.registry-desc { overflow-wrap: anywhere; margin: 2px 0 0; }
+.registry-launch { margin: 0; }
+@media (max-width: 480px) { .extension-drop { padding: 10px; } .extension-actions .btn { flex: 1 1 auto; } .registry-row { grid-template-columns: 1fr; } }

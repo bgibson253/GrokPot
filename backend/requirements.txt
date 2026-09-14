@@ -1,0 +1,39 @@
+# Install manifest used by setup-mac.sh (`pip install -r requirements.txt`).
+# Use requirements.lock on the recorded platform for the tested full resolution.
+# SDK bounds preserve the already-tested installed major versions.
+fastapi>=0.110
+uvicorn[standard]>=0.27
+sqlalchemy>=2,<3
+pydantic>=2,<3
+anthropic>=1.4,<2
+openai>=3.11,<4
+httpx>=0.27,<1
+apscheduler>=3.10,<4
+ddgs
+trafilatura
+beautifulsoup4
+twilio
+python-multipart          # Starlette needs it for request.form() (Twilio webhook, zip upload)
+croniter
+pyyaml>=6                 # v3.2 §22: TOOL.md / tooldocs front-matter
+
+# v2: messaging channels (Stream B)
+python-telegram-bot>=21
+discord.py>=2.3
+slack-bolt>=1.18
+
+# v2: MCP tool servers (Stream B)
+mcp>=2.2,<3
+
+# v5.1: the `claude` provider — a Claude Pro/Max subscription through the Claude Code
+# CLI. The wheel bundles the CLI; the sign-in is `claude` → /login or `claude setup-token`.
+claude-agent-sdk>=0.1
+
+# --- development / tests (kept here so setup-mac.sh gives a runnable test suite) ---
+pytest
+pytest-asyncio
+
+# Signed-package and manifest-validation tooling (already in the tested snapshot).
+cryptography>=50.0.1,<51
+jsonschema>=4.26,<5
+packaging>=26.3,<27

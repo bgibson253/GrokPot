@@ -1,0 +1,617 @@
+/* v5.0 — Frontend stream F6 styles ("Sign in with ChatGPT", SPEC-v3 §34).
+   Same dark, compact language as styles.css; tokens come from :root there.
+   Everything is prefixed `cg-` so nothing collides. */
+
+/* ---- the card -------------------------------------------------------------- */
+
+.cg-card .prov-body {
+  gap: 8px;
+}
+
+/* One body state (Codex missing / signed out / signed in), stacked like
+   .lm-section but without the rule above the first one. */
+.cg-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.cg-section + .cg-section {
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+/* "subscription" — a plan, not a free tier and not a metered key. */
+.cg-chip-sub {
+  color: #9fe0c0;
+  border-color: #2f5c47;
+}
+
+.cg-binary {
+  max-width: 260px;
+  display: inline-block;
+  vertical-align: bottom;
+}
+
+/* ---- install: the command, and npm's output -------------------------------- */
+
+.cg-cmd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  padding: 5px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.cg-cmd > code {
+  flex: 1 1 220px;
+  min-width: 0;
+  color: var(--fg);
+  user-select: all;
+}
+
+/* The streamed install log reuses .lm-log (§30); npm is chattier, so it gets a
+   little more room and sticks to the bottom of its own scroll. */
+.cg-log {
+  max-height: 200px;
+}
+
+/* ---- signing in ------------------------------------------------------------ */
+
+/* .connect-wait already draws the blue "finish in your browser" box; this only
+   keeps its two links from crowding the sentence they follow. */
+.cg-wait .link-btn {
+  margin-left: 10px;
+  white-space: nowrap;
+}
+
+.cg-device {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: #16233d;
+  border: 1px solid #2a3f6b;
+  color: #cfe0ff;
+}
+.cg-code-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* The device code is read off the screen and typed elsewhere: big, spaced, and
+   selectable in one click. */
+.cg-code {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: 0.18em;
+  font-weight: 600;
+  color: #eaf1ff;
+  background: rgba(6, 16, 31, 0.55);
+  border: 1px solid #34507f;
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  user-select: all;
+  word-break: break-all;
+}
+.cg-device .open-line {
+  margin-top: 0;
+}
+.cg-device .open-link {
+  color: #a9c8ff;
+}
+
+/* ---- signed in: models and the behaviour note ------------------------------ */
+
+.cg-models {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cg-model {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  border: 1px solid transparent;
+}
+.cg-model > .strong {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.cg-model > code {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cg-default {
+  color: #9fe0c0;
+  border-color: #2f5c47;
+  flex: 0 0 auto;
+}
+.cg-model:has(.cg-default) {
+  border-color: #2f5c47;
+}
+
+/* The one thing a user must understand before switching an agent over. */
+.cg-note {
+  line-height: 1.5;
+}
+
+/* ---- Advanced: reasoning effort -------------------------------------------- */
+
+.cg-effort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.cg-effort .select {
+  flex: 0 1 auto;
+}
+.cg-effort .input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+/* ---- the OpenAI card: honesty, and keys already on this machine ------------- */
+
+.cg-openai-line {
+  line-height: 1.5;
+}
+.cg-openai-link {
+  margin-left: 0;
+  font-weight: 600;
+}
+
+.cg-found {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.cg-found-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cg-found-head .lbl {
+  width: auto;
+  min-width: 0;
+}
+.cg-found-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cg-found-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+}
+.cg-found-key {
+  flex: 0 0 auto;
+  max-width: 46%;
+  color: var(--fg);
+}
+.cg-found-src {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .cg-code {
+    font-size: 20px;
+    letter-spacing: 0.12em;
+  }
+  .cg-found-key {
+    max-width: 100%;
+  }
+}
+
+/* ---- Project → Chats: every agent's chat in one timeline ------------------ */
+.pchats {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  gap: 6px;
+}
+.pchats-filter {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chip-btn {
+  cursor: pointer;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 18px;
+}
+.chip-btn:hover {
+  color: var(--fg);
+  border-color: var(--fg-dim);
+}
+.chip-on {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+.pchats-now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-3);
+}
+.pchats-now-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.pchats-list {
+  flex: 1;
+  min-height: 200px;
+}
+.pchats-speaker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  margin-bottom: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pchats-speaker:hover {
+  text-decoration: underline;
+}
+
+/* ---- agent → agent messages in the chat ---------------------------------- */
+.tr-dm {
+  border-left: 3px solid var(--accent);
+}
+.tr-dm-reply {
+  border-left-color: #2b5a3e;
+}
+.tr-dm-name {
+  font-weight: 600;
+  color: var(--fg);
+  padding: 0;
+  font-size: inherit;
+}
+.tr-dm-arrow {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* ---- subscription usage (ChatGPT plan windows) --------------------------- */
+.sub-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-3);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.sub-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sub-window {
+  display: grid;
+  grid-template-columns: 28px 1fr 38px auto;
+  align-items: center;
+  gap: 6px;
+}
+.sub-window-name {
+  text-align: right;
+}
+.sub-bar {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-4);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.sub-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+.sub-bar-warn .sub-bar-fill {
+  background: #d9a441;
+}
+.sub-bar-over .sub-bar-fill {
+  background: #d95050;
+}
+/* ---- guided New Project ------------------------------------------------- */
+
+.np-backdrop {
+  padding: 14px;
+}
+
+.np-modal {
+  width: min(980px, 100%);
+  max-height: min(900px, calc(100vh - 28px));
+}
+
+.np-head {
+  align-items: flex-start;
+  padding: 12px 16px;
+}
+
+.np-head h2 {
+  font-size: 17px;
+}
+
+.np-head p,
+.np-section-head p,
+.np-agent p,
+.np-connection p {
+  color: var(--fg-mute);
+  font-size: 11.5px;
+  line-height: 1.45;
+  margin: 3px 0 0;
+}
+
+.np-body {
+  padding: 0 16px 16px;
+}
+
+.np-section {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+
+.np-section:first-of-type {
+  border-top: 0;
+}
+
+.np-section-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 10px;
+}
+
+.np-section-head h3 {
+  font-size: 13px;
+  margin: 0;
+}
+
+.np-step {
+  align-items: center;
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg-3));
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 50%;
+  color: var(--fg);
+  display: inline-flex;
+  flex: 0 0 23px;
+  font-size: 11px;
+  height: 23px;
+  justify-content: center;
+}
+
+.np-starters {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.np-starter {
+  align-items: flex-start;
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--fg);
+  cursor: pointer;
+  display: flex;
+  gap: 9px;
+  min-height: 74px;
+  padding: 10px;
+  text-align: left;
+}
+
+.np-starter:hover {
+  border-color: var(--line-2);
+  background: var(--bg-4);
+}
+
+.np-starter-on {
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-3));
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.np-starter-icon {
+  align-items: center;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: inline-flex;
+  flex: 0 0 30px;
+  font-size: 17px;
+  height: 30px;
+  justify-content: center;
+}
+
+.np-starter-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.np-starter-copy strong {
+  font-size: 12px;
+}
+
+.np-starter-copy span {
+  color: var(--fg-mute);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.np-fields {
+  display: grid;
+  gap: 6px 10px;
+  grid-template-columns: 140px minmax(0, 1fr);
+  align-items: start;
+}
+
+.np-fields label {
+  color: var(--fg-mute);
+  font-size: 11.5px;
+  padding-top: 7px;
+}
+
+.np-goal {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.np-team,
+.np-connections {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.np-agent,
+.np-connection {
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  min-width: 0;
+  padding: 10px;
+}
+
+.np-agent-title,
+.np-connection-title,
+.np-inline {
+  align-items: center;
+  display: flex;
+  gap: 7px;
+}
+
+.np-agent-title,
+.np-connection-title {
+  font-size: 12px;
+}
+
+.np-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.np-chips .chip {
+  font-size: 9.5px;
+  max-width: 100%;
+}
+
+.np-chips .np-skill {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: color-mix(in srgb, var(--accent) 70%, var(--fg));
+}
+
+.np-inline {
+  margin-top: 9px;
+}
+
+.np-inline .input:first-child {
+  min-width: 0;
+}
+
+.np-branch {
+  flex: 0 1 105px;
+  min-width: 70px;
+}
+
+.np-deploy-row {
+  min-height: 25px;
+}
+
+.np-foot {
+  padding: 10px 16px;
+}
+
+.np-foot .btn-primary {
+  min-width: 130px;
+}
+
+@media (max-width: 760px) {
+  .np-starters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .np-team,
+  .np-connections {
+    grid-template-columns: 1fr;
+  }
+
+  .np-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .np-fields label {
+    padding-top: 2px;
+  }
+}
+
+@media (max-width: 500px) {
+  .np-starters {
+    grid-template-columns: 1fr;
+  }
+
+  .np-inline {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .np-branch {
+    flex-basis: auto;
+  }
+}

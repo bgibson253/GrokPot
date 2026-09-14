@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "example.offline-summary",
+  "version": "1.0.0",
+  "publisher": "Example author — replace before distribution",
+  "requires": {
+    "python": "",
+    "node": "",
+    "os": [],
+    "bins": [
+      "pwd"
+    ],
+    "tools": [],
+    "mcp": []
+  },
+  "permissions": {
+    "network": "none",
+    "fs": [
+      "workspace"
+    ],
+    "env": [],
+    "secrets": [],
+    "approval": "always"
+  }
+}

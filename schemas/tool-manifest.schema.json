@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentdesk.local/schemas/tool-manifest.schema.json",
+  "title": "GrokPot declared tool permissions, format 1",
+  "type": "object",
+  "required": ["name", "permissions"],
+  "properties": {
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$"},
+    "permissions": {"$ref": "#/$defs/permissions"}
+  },
+  "$defs": {
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["network", "fs", "env", "secrets", "approval"],
+      "properties": {
+        "network": {"oneOf": [
+          {"const": "none"},
+          {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^(\\*\\.)?[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"}}
+        ]},
+        "fs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^(workspace|ro:/[^\\u0000-\\u001f]+)$"}},
+        "env": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$"}},
+        "secrets": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*_api_key$"}},
+        "approval": {"enum": ["always", "first", "never"]}
+      }
+    }
+  }
+}

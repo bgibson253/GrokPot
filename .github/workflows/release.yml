@@ -1,0 +1,192 @@
+name: Native release preparation
+# Manual only. Candidates remain Actions artifacts; publication is a later decision.
+on:
+  workflow_dispatch:
+    inputs:
+      signed:
+        description: Build with macOS/Windows signing and Apple notarization credentials
+        type: boolean
+        default: false
+      create_draft:
+        description: Create a GitHub release draft after all three signed installers pass
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: macos
+            runtime: darwin-arm64
+            extension: dmg
+          - os: ubuntu-22.04
+            platform: linux
+            runtime: linux-x64
+            extension: AppImage
+          - os: windows-2022
+            platform: windows
+            runtime: win32-x64
+            extension: exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      AGENTDESK_DATA_DIR: ${{ github.workspace }}/.release-work/release-test-data
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONNOUSERSITE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version-file: .python-version
+      - name: Validate requested mode
+        shell: bash
+        env:
+          SIGNED: ${{ inputs.signed }}
+          DRAFT: ${{ inputs.create_draft }}
+        run: |
+          if [ "$DRAFT" = true ] && [ "$SIGNED" != true ]; then
+            echo 'A release draft requires signed mode.' >&2
+            exit 1
+          fi
+      - run: npm ci --no-audit --no-fund
+      - name: Install pinned release and test dependencies
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r packaging/uv.txt
+          python -m pip install --require-hashes --only-binary=:all: -r packaging/locks/${{ matrix.runtime }}.txt
+          python -m pip install pytest==9.1.1 pytest-asyncio==1.4.0
+      - name: Release checks
+        run: |
+          npm run version:check
+          npm run release:check
+          npm run lint
+          node --test scripts/tests/test_release_hooks.cjs scripts/tests/test_package_release.cjs
+          python -m unittest discover -s scripts/tests -p test_platform_runtime.py -v
+          python -m unittest discover -s scripts/tests -p test_release_pipeline.py -v
+      - name: Backend release regressions
+        working-directory: backend
+        run: python -m pytest -q -p no:cacheprovider tests/test_release_seed.py tests/test_fresh_install.py tests/test_process_portability.py tests/test_browser_install.py
+      - run: npm run release:runtime
+      - name: Build macOS voice resources
+        if: runner.os == 'macOS'
+        run: npm run setup:voice
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libatk-bridge2.0-0
+      - name: Build unsigned candidate
+        if: ${{ !inputs.signed }}
+        run: npm run release:build
+      - name: Build signed release
+        if: ${{ inputs.signed }}
+        env:
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          WIN_CSC_LINK: ${{ runner.os == 'Windows' && secrets.WIN_CSC_LINK || '' }}
+          WIN_CSC_KEY_PASSWORD: ${{ runner.os == 'Windows' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+        run: npm run release:build -- --signed
+      - name: Smoke test the native installer
+        shell: bash
+        env:
+          SIGNED: ${{ inputs.signed }}
+          RELEASE_EXTENSION: ${{ matrix.extension }}
+          RELEASE_PLATFORM: ${{ matrix.platform }}
+        run: |
+          args=()
+          if [ "$SIGNED" = true ]; then args+=(--signed); fi
+          if [ "$RUNNER_OS" = Windows ]; then args+=(--allow-installer); fi
+          launcher=()
+          if [ "$RUNNER_OS" = Linux ]; then launcher=(xvfb-run -a); fi
+          installers=(release/*."$RELEASE_EXTENSION")
+          if [ "${#installers[@]}" -ne 1 ]; then echo 'Expected exactly one native installer' >&2; exit 1; fi
+          "${launcher[@]}" python scripts/release_smoke.py "${installers[0]}" --evidence .release-work/smoke "${args[@]}"
+          cp .release-work/smoke/result.json "release/smoke-$RELEASE_PLATFORM.json"
+      - name: Upload verified native candidate
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: native-${{ matrix.platform }}
+          path: |
+            release/*.${{ matrix.extension }}
+            release/smoke-${{ matrix.platform }}.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: diagnostics-${{ matrix.platform }}
+          path: |
+            .release-work/smoke/app.log
+            .release-work/smoke/result.json
+          include-hidden-files: true
+          retention-days: 7
+  assemble:
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version-file: .python-version
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: artifacts
+      - name: Assemble website metadata and checksums
+        id: version
+        env:
+          RELEASE_REPOSITORY: ${{ github.repository }}
+          SIGNED: ${{ inputs.signed }}
+        run: |
+          version=$(python -c 'import json; print(json.load(open("package.json"))["version"])')
+          args=()
+          if [ "$SIGNED" = true ]; then args+=(--public); fi
+          python scripts/release_metadata.py --artifacts artifacts --repository "$RELEASE_REPOSITORY" --version "$version" --output publication "${args[@]}"
+          cp artifacts/* publication/
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: publication-bundle
+          path: publication/
+          if-no-files-found: error
+          retention-days: 14
+  draft:
+    if: ${{ inputs.create_draft && inputs.signed }}
+    needs: assemble
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: publication-bundle
+          path: publication
+      - name: Create a reviewable GitHub release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ needs.assemble.outputs.version }}
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: |
+          gh release create "v$RELEASE_VERSION" publication/* --draft --target "$RELEASE_COMMIT" --title "GrokPot $RELEASE_VERSION" --notes 'Native installers passed isolated startup and frontend checks. Review clean-machine installation, upgrades and provider connections before publishing. Publish this release before deploying its release.json to the website.'

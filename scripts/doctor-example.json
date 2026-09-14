@@ -1,0 +1,9 @@
+{
+  "default_model": "mock:mock",
+  "tier_models": {
+    "frontier": "mock:mock",
+    "standard": "mock:mock",
+    "fast": "mock:mock",
+    "local": "mock:mock"
+  }
+}

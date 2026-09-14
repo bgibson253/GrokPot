@@ -1,0 +1,2 @@
+# pip is required for runtime dependency checks and optional extension setup.
+pip==26.2.1
