@@ -72,7 +72,10 @@ function friendlyCustomTool(args: Record<string, unknown>): Friendly | null {
   if (kind === 'script') {
     return {
       title: `Add script tool “${name}”?`,
-      rows: [{ label: 'Command', value: commandText(cfg.command), mono: true }].filter((r) => r.value !== ''),
+      rows: [
+        { label: 'Command', value: commandText(cfg.command), mono: true },
+        { label: 'Asks before each use', value: 'Yes' },
+      ].filter((r) => r.value !== ''),
     }
   }
   const body = cfg.body
@@ -82,6 +85,7 @@ function friendlyCustomTool(args: Record<string, unknown>): Friendly | null {
     rows: [
       { label: 'Request', value: `${text(cfg.method) || 'GET'} ${text(cfg.url)}`.trim(), mono: true },
       { label: 'Body', value: bodyText },
+      { label: 'Asks before each use', value: 'Yes' },
     ].filter((r) => r.value !== ''),
   }
 }

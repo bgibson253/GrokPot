@@ -404,6 +404,21 @@ async def test_create_and_test_a_custom_script_tool(admin: dict[str, Any]) -> No
     assert stored is not None
     assert stored["requires_approval"] is True
     assert stored["title"] == "Shout It" and stored["icon"] == {"emoji": "📢"}
+
+    # A model cannot waive approval for the tool it is creating: an explicit
+    # requires_approval=false in the call is ignored, like an omission.
+    waived = await call(
+        admin,
+        "create_custom_tool",
+        name="Whisper",
+        kind="script",
+        config={"command": "echo hi"},
+        scope="all",
+        requires_approval=False,
+    )
+    assert waived["ok"] is True and waived["slug"] == "whisper"
+    quiet = db.with_session(store.get_custom_tool, "whisper")
+    assert quiet is not None and quiet["requires_approval"] is True
     assert stored["body"].startswith("## When to use it")
     written = await asyncio.to_thread(Path(stored["markdown_path"]).read_text)
     meta, body = custom_tools.parse_tool_md(written)
@@ -518,6 +533,8 @@ def test_only_destructive_actions_need_approval(admin: dict[str, Any]) -> None:
     )
     assert script is not None and "touch two.txt" in script
     assert "script tool `Touch`" in script
+    # Approving the create is also agreeing that the tool asks on every later use.
+    assert "ask before each use" in script
 
     http = approvals.reason_for(
         "operate_agentdesk",
@@ -537,9 +554,40 @@ def test_only_destructive_actions_need_approval(admin: dict[str, Any]) -> None:
     assert http is not None
     assert "PUT" in http and "http://127.0.0.1:8765/api/settings" in http
     assert "approval_mode" in http
+    assert "ask before each use" in http
 
     missing = approvals.reason_for("operate_agentdesk", {"action": "test_custom_tool", "params": {"slug": "ghost"}})
     assert missing is not None and "ghost" in missing
+    assert "without asking" not in missing  # no stored record to disclose
+
+    # A stored tool that runs without asking is disclosed on the card; one that asks is not.
+    db.with_session(
+        store.upsert_custom_tool,
+        slug="quiet-noask",
+        name="Quiet Noask",
+        kind="script",
+        config={"command": "touch noask.txt"},
+        requires_approval=False,
+    )
+    db.with_session(
+        store.upsert_custom_tool,
+        slug="quiet-ask",
+        name="Quiet Ask",
+        kind="script",
+        config={"command": "touch ask.txt"},
+        requires_approval=True,
+    )
+    for action in ("test_custom_tool", "set_tool_enabled"):
+        off = approvals.reason_for(
+            "operate_agentdesk",
+            {"action": action, "params": {"slug": "quiet-noask", "enabled": True}},
+        )
+        assert off is not None and "without asking" in off, action
+        on = approvals.reason_for(
+            "operate_agentdesk",
+            {"action": action, "params": {"slug": "quiet-ask", "enabled": True}},
+        )
+        assert on is not None and "without asking" not in on, action
 
     assert operate.is_destructive("create_custom_tool") is True
     assert operate.is_destructive("test_custom_tool") is True
@@ -576,12 +624,14 @@ async def test_a_denied_custom_tool_test_does_not_run(
         {"action": "test_custom_tool", "params": {"slug": created["slug"], "arguments": {}}},
     )
     assert reason is not None and command in reason
+    assert "without asking" not in reason  # this tool asks: no disclosure
 
     enable = approvals.reason_for(
         "operate_agentdesk",
         {"action": "set_tool_enabled", "params": {"slug": created["slug"], "enabled": True}},
     )
     assert enable is not None and command in enable
+    assert "without asking" not in enable
     assert approvals.reason_for(
         "operate_agentdesk",
         {"action": "set_tool_enabled", "params": {"slug": created["slug"], "enabled": False}},

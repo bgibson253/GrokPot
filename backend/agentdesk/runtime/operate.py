@@ -277,7 +277,7 @@ AREAS: list[tuple[str, list[tuple[str, str, str]]]] = [
             ("list_tools", "", "Built-in, plug-in, MCP and custom tools, plus what is off."),
             (
                 "create_custom_tool",
-                "{name, description, kind, parameters, config, scope?, kinds?, requires_approval?, "
+                "{name, description, kind, parameters, config, scope?, kinds?, "
                 "title?, icon?, body?}",
                 "Add an http or script tool (icon = one emoji, body = its TOOL.md markdown).",
             ),
@@ -2091,9 +2091,10 @@ async def _create_custom_tool(ctx: ToolContext, params: dict[str, Any]) -> dict[
         scope=_text(params, "scope", required=False, default="assigned"),
         kinds=params.get("kinds"),
         enabled=_flag(params, "enabled", True),
-        # A tool the model just invented runs code or calls a URL. Ask before each
-        # later use unless the user, on this same approval, says not to.
-        requires_approval=_flag(params, "requires_approval", True),
+        # A tool the model just invented runs code or calls a URL, and a model cannot
+        # waive approval for the thing it is creating, so a requires_approval flag in
+        # the call is ignored. Only the user can turn asks off later, in Settings.
+        requires_approval=True,
         timeout_seconds=_int(params, "timeout_seconds", required=False),
     )
     await asyncio.to_thread(custom_tools.write_file, record)

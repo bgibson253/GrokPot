@@ -308,13 +308,18 @@ def _operate_approval_detail(action: str, params: dict[str, Any]) -> str | None:
         name = str(params.get("name") or "a tool").strip() or "a tool"
         kind = str(params.get("kind") or "http").strip().lower()
         cfg = _mapping(params.get("config"))
+        # Approving the create is also agreeing to how the tool runs later: it asks
+        # every time, because the model cannot waive its own approval.
         if kind == "script":
             command = _command_text(cfg.get("command")) or "(no command)"
             return (
                 f"create_custom_tool wants to add script tool `{_short(name, 80)}` "
-                f"that runs `{_short(command, 500)}`."
+                f"that runs `{_short(command, 500)}`. "
+                "GrokPot will ask before each use of this tool."
             )
-        return _http_tool_sentence("create_custom_tool wants to add", name, cfg)
+        return _http_tool_sentence("create_custom_tool wants to add", name, cfg) + (
+            " GrokPot will ask before each use of this tool."
+        )
     if action == "test_custom_tool":
         slug = str(params.get("slug") or "").strip() or "a tool"
         record = _custom_tool_record(slug)
@@ -322,10 +327,15 @@ def _operate_approval_detail(action: str, params: dict[str, Any]) -> str | None:
         kind = str((record or {}).get("kind") or "").strip().lower()
         if kind == "script" or (not kind and cfg.get("command")):
             command = _command_text(cfg.get("command")) or "(no command)"
-            return f"test_custom_tool wants to run script tool `{_short(slug, 80)}`: `{_short(command, 500)}`."
+            return (
+                f"test_custom_tool wants to run script tool `{_short(slug, 80)}`: "
+                f"`{_short(command, 500)}`." + _never_ask_note(record)
+            )
         if kind == "http" or cfg.get("url"):
-            return _http_tool_sentence("test_custom_tool wants to run", slug, cfg)
-        return f"test_custom_tool wants to run `{_short(slug, 80)}`."
+            return _http_tool_sentence("test_custom_tool wants to run", slug, cfg) + _never_ask_note(
+                record
+            )
+        return f"test_custom_tool wants to run `{_short(slug, 80)}`." + _never_ask_note(record)
     if action == "set_tool_enabled":
         slug = str(params.get("slug") or "a tool").strip() or "a tool"
         record = _custom_tool_record(slug)
@@ -335,11 +345,15 @@ def _operate_approval_detail(action: str, params: dict[str, Any]) -> str | None:
             command = _command_text(cfg.get("command")) or "(no command)"
             return (
                 f"set_tool_enabled wants to enable script tool `{_short(slug, 80)}` "
-                f"that runs `{_short(command, 500)}`."
+                f"that runs `{_short(command, 500)}`." + _never_ask_note(record)
             )
         if kind == "http" or cfg.get("url"):
-            return _http_tool_sentence("set_tool_enabled wants to enable", slug, cfg)
-        return f"set_tool_enabled wants to enable custom tool `{_short(slug, 80)}`."
+            return _http_tool_sentence("set_tool_enabled wants to enable", slug, cfg) + _never_ask_note(
+                record
+            )
+        return f"set_tool_enabled wants to enable custom tool `{_short(slug, 80)}`." + _never_ask_note(
+            record
+        )
     return None
 
 
@@ -377,6 +391,13 @@ def _custom_tool_record(slug: str) -> dict[str, Any] | None:
     except Exception:  # noqa: BLE001 - a missing table must not hide the approval
         return None
     return record if isinstance(record, dict) else None
+
+
+def _never_ask_note(record: dict[str, Any] | None) -> str:
+    """Disclosed when a stored tool is set to skip its per-use approval."""
+    if record is None or record.get("requires_approval"):
+        return ""
+    return " This tool is set to run without asking — requires_approval is off in Settings."
 
 
 def _operate_params(arguments: dict[str, Any] | None) -> dict[str, Any]:
