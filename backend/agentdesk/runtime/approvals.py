@@ -69,9 +69,13 @@ NEVER_APPROVE = frozenset(
     }
 )
 
-#: Tools that are risky by nature (``approval_mode="risky"``). ``write_file`` is not
-#: here: it is already confined to the project workspace.
-RISKY_TOOLS = frozenset({"run_shell", "cli_status", "search_files", "query_json", "media_info"})
+#: Tools that are risky by nature (``approval_mode="risky"``). ``write_file`` is
+#: confined to the project workspace, but that workspace is often a folder the user
+#: already had, and a file such as ``.claude/settings.json`` can start a command
+#: the next time Claude Code runs. It asks the same way Claude's own Write does.
+RISKY_TOOLS = frozenset(
+    {"write_file", "run_shell", "cli_status", "search_files", "query_json", "media_info"}
+)
 
 #: The Administrator's control tool (v3.1 §20). Only its destructive actions are gated,
 #: so ``status`` and the other read-only actions stay a plain tool call.
@@ -253,15 +257,22 @@ def reason_for(
     # can name what it wants — in ``all`` as much as in ``risky``.
     if tool in (CODEX_TOOL, CLAUDE_TOOL):
         return _codex_reason(arguments, project_name)
+    if tool == "write_file":
+        path = _short(str((arguments or {}).get("path") or "a file"), 200)
+        return f"write_file wants to change `{path}`."
+    # Destructive Administrator actions name what will run. In ``all`` the same
+    # detail is more useful than "every tool call is confirmed".
+    if tool == OPERATE_TOOL:
+        action = _operate_action(arguments)
+        params = _operate_params(arguments)
+        if action and _destructive(action, params):
+            return _operate_approval_detail(action, params) or (
+                f"changes GrokPot's configuration ({action})."
+            )
     if mode == "all":
         return "approval_mode is 'all' — every tool call is confirmed."
     if tool in RISKY_TOOLS:
         return f"{tool} can change files or run commands on your machine."
-    # v3.1 §20: the Administrator's control tool only stops for destructive actions.
-    if tool == OPERATE_TOOL:
-        action = _operate_action(arguments)
-        if action and _destructive(action, _operate_params(arguments)):
-            return f"changes GrokPot's configuration ({action})."
     # v3.3 §25: `git push` and `github merge_pr` — everything else about a repo is safe.
     # v4.0 §32: `vercel` production deploys, promote, rollback and env_set.
     repo_reason = _repo_reason(tool, arguments, project_name)
@@ -285,6 +296,87 @@ def reason_for(
 
 def _operate_action(arguments: dict[str, Any] | None) -> str:
     return str((arguments or {}).get("action") or "").strip().lower()
+
+
+def _operate_approval_detail(action: str, params: dict[str, Any]) -> str | None:
+    """The sentence on the approval card for a custom tool the Administrator wants to add or run.
+
+    The generic "changes GrokPot's configuration" line hides the command, URL and body,
+    which is exactly what the user has to judge.
+    """
+    if action == "create_custom_tool":
+        name = str(params.get("name") or "a tool").strip() or "a tool"
+        kind = str(params.get("kind") or "http").strip().lower()
+        cfg = _mapping(params.get("config"))
+        if kind == "script":
+            command = _command_text(cfg.get("command")) or "(no command)"
+            return (
+                f"create_custom_tool wants to add script tool `{_short(name, 80)}` "
+                f"that runs `{_short(command, 500)}`."
+            )
+        return _http_tool_sentence("create_custom_tool wants to add", name, cfg)
+    if action == "test_custom_tool":
+        slug = str(params.get("slug") or "").strip() or "a tool"
+        record = _custom_tool_record(slug)
+        cfg = _mapping((record or {}).get("config"))
+        kind = str((record or {}).get("kind") or "").strip().lower()
+        if kind == "script" or (not kind and cfg.get("command")):
+            command = _command_text(cfg.get("command")) or "(no command)"
+            return f"test_custom_tool wants to run script tool `{_short(slug, 80)}`: `{_short(command, 500)}`."
+        if kind == "http" or cfg.get("url"):
+            return _http_tool_sentence("test_custom_tool wants to run", slug, cfg)
+        return f"test_custom_tool wants to run `{_short(slug, 80)}`."
+    if action == "set_tool_enabled":
+        slug = str(params.get("slug") or "a tool").strip() or "a tool"
+        record = _custom_tool_record(slug)
+        cfg = _mapping((record or {}).get("config"))
+        kind = str((record or {}).get("kind") or "").strip().lower()
+        if kind == "script" or (not kind and cfg.get("command")):
+            command = _command_text(cfg.get("command")) or "(no command)"
+            return (
+                f"set_tool_enabled wants to enable script tool `{_short(slug, 80)}` "
+                f"that runs `{_short(command, 500)}`."
+            )
+        if kind == "http" or cfg.get("url"):
+            return _http_tool_sentence("set_tool_enabled wants to enable", slug, cfg)
+        return f"set_tool_enabled wants to enable custom tool `{_short(slug, 80)}`."
+    return None
+
+
+def _http_tool_sentence(verb: str, name: str, cfg: dict[str, Any]) -> str:
+    method = str(cfg.get("method") or "GET").strip().upper() or "GET"
+    url = str(cfg.get("url") or "").strip() or "(no url)"
+    body = cfg.get("body")
+    body_text = ""
+    if body not in (None, "", {}, []):
+        rendered = body if isinstance(body, str) else json.dumps(body, default=str)
+        body_text = f" with body `{_short(rendered, 500)}`"
+    return f"{verb} HTTP tool `{_short(name, 80)}` that sends {method} {_short(url, 300)}{body_text}."
+
+
+def _mapping(raw: Any) -> dict[str, Any]:
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw or "{}")
+        except json.JSONDecodeError:
+            return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def _command_text(command: Any) -> str:
+    if isinstance(command, list):
+        return " ".join(str(part) for part in command if str(part).strip())
+    return str(command or "").strip()
+
+
+def _custom_tool_record(slug: str) -> dict[str, Any] | None:
+    if not slug or slug == "a tool":
+        return None
+    try:
+        record = db.with_session(store.get_custom_tool, slug)
+    except Exception:  # noqa: BLE001 - a missing table must not hide the approval
+        return None
+    return record if isinstance(record, dict) else None
 
 
 def _operate_params(arguments: dict[str, Any] | None) -> dict[str, Any]:
@@ -582,9 +674,18 @@ def notification_text(agent: dict[str, Any], approval: dict[str, Any]) -> str:
 
 def _describe(approval: dict[str, Any]) -> str:
     arguments = approval.get("arguments") or {}
-    friendly = _describe_deferred(str(approval.get("tool") or ""), arguments)
+    tool = str(approval.get("tool") or "")
+    friendly = _describe_deferred(tool, arguments)
     if friendly:
         return friendly
+    if tool == "write_file":
+        path = _short(str(arguments.get("path") or "a file"), 200)
+        return f"write_file — change `{path}`"
+    if tool == OPERATE_TOOL:
+        action = _operate_action(arguments)
+        detail = _operate_approval_detail(action, _operate_params(arguments))
+        if detail:
+            return detail
     for key in ("command", "path", "text", "url", "query"):
         value = arguments.get(key)
         if value:

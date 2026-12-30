@@ -26,15 +26,17 @@ and never appear in an error message.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import logging
 import os
 import re
 import shlex
+import socket
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 import yaml
@@ -246,6 +248,105 @@ def _fill(value: Any, arguments: dict[str, Any], encode: str, secrets: bool = Fa
 # --------------------------------------------------------------------------- #
 
 
+def _mutates_local_settings(method: str, url: str) -> bool:
+    """Whether this request would write ``/api/settings`` on this machine.
+
+    A custom HTTP tool runs with the backend's network access, so a model can aim it
+    at the loopback API and set ``approval_mode`` to ``off``. The desktop UI does not
+    use this runner, so refusing the request here does not block Settings.
+    """
+    if method not in {"POST", "PUT", "PATCH", "DELETE"}:
+        return False
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return False
+    path = unquote(parsed.path or "").rstrip("/").lower()
+    if path != "/api/settings" and not path.startswith("/api/settings/"):
+        return False
+    return _is_local_settings_host((parsed.hostname or "").strip().lower().rstrip("."))
+
+
+def _is_local_settings_host(host: str) -> bool:
+    """Loopback and "this machine", including the spellings ``inet_aton`` accepts.
+
+    ``127.1``, ``2130706433`` and ``0x7f000001`` are not ``ipaddress`` literals, but
+    the OS connects them to 127.0.0.1. ``localhost`` is named. Any other hostname is
+    resolved, and a loopback or unspecified answer (``0.0.0.0``, ``::``) counts as
+    this machine. If resolution fails, the host is not treated as local.
+    """
+    if host in {"localhost", "0.0.0.0"}:
+        return True
+    address = _ip_address(host)
+    if address is None:
+        return _hostname_resolves_local(host)
+    return _address_is_local(address)
+
+
+def _address_is_local(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    mapped = getattr(address, "ipv4_mapped", None)
+    if mapped is not None:
+        address = mapped
+    return bool(address.is_loopback or address.is_unspecified)
+
+
+def _hostname_resolves_local(host: str) -> bool:
+    """True when any DNS answer for ``host`` is loopback or unspecified.
+
+    IP literals never reach here. A resolver failure fails open so a missing
+    resolver does not block every settings URL.
+    """
+    if not host:
+        return False
+    # Checked before connect. DNS can rebind before httpx opens the socket;
+    # pinning the address would break MockTransport and TLS.
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except (socket.gaierror, OSError, UnicodeError, ValueError):
+        return False
+    for info in infos:
+        address = _addrinfo_ip(info)
+        if address is not None and _address_is_local(address):
+            return True
+    return False
+
+
+def _addrinfo_ip(info: Any) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    try:
+        raw = info[4][0]
+    except (IndexError, TypeError):
+        return None
+    if isinstance(raw, bytes):
+        raw = raw.decode("ascii", "replace")
+    if not isinstance(raw, str):
+        return None
+    try:
+        return ipaddress.ip_address(raw.split("%", 1)[0])
+    except ValueError:
+        return None
+
+
+def _ip_address(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    try:
+        return ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    try:
+        return ipaddress.ip_address(socket.inet_aton(host))
+    except OSError:
+        return None
+
+
+_SETTINGS_MUTATION_ERROR = (
+    "custom tools cannot change GrokPot settings. "
+    "Approval mode and other settings stay with the user."
+)
+
+
+def _settings_mutation_error(slug: str) -> str:
+    return f"[error] {slug}: {_SETTINGS_MUTATION_ERROR}"
+
+
 def _max_chars(cfg: dict[str, Any]) -> int:
     try:
         return max(200, min(int(cfg.get("max_chars") or MAX_OUTPUT_CHARS), 200_000))
@@ -289,6 +390,9 @@ async def run_http(record: dict[str, Any], arguments: dict[str, Any]) -> str:
             headers.setdefault("Content-Type", "application/json" if looks_json else "text/plain")
     except ToolError as exc:
         return f"[error] {record['slug']}: {exc}"
+
+    if _mutates_local_settings(method, url):
+        return _settings_mutation_error(str(record["slug"]))
 
     timeout = float(record.get("timeout_seconds") or DEFAULT_TIMEOUT)
     headers.setdefault("User-Agent", "GrokPot/0.1")
@@ -371,6 +475,538 @@ def _argv_pairs(arguments: dict[str, Any]) -> list[str]:
     return out
 
 
+# Script tools run with the backend's privileges, and loopback ``/api/settings`` has no
+# auth. Approval of the tool does not make a curl/httpx one-liner, or a script file
+# that contains one, safe. Obfuscated payloads and scripts downloaded at runtime are
+# out of scope; literal requests in the command or the file it executes are not.
+_MUTATING_HTTP = {"POST", "PUT", "PATCH", "DELETE"}
+_HTTP_VERBS = {
+    "get": "GET",
+    "post": "POST",
+    "put": "PUT",
+    "patch": "PATCH",
+    "delete": "DELETE",
+    "head": "HEAD",
+    "options": "OPTIONS",
+}
+_REQUEST_TAILS = {"request", "urlopen", "fetch", "axios"}
+_METHOD_NAMES = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
+_SHELL_BREAKS = {"&&", "||", ";", "|"}
+_MAX_SCRIPT_SCAN_BYTES = 1_000_000
+_URL_RE = re.compile(r"https?://[^\s'\"`<>)\\,]+", re.IGNORECASE)
+_CURL_WGET_RE = re.compile(
+    r"(?i)(?:^|[\s;|&`\"'(=])(?P<tok>/?(?:[\w.+-]+/)*(?:curl|wget))(?![\w.])"
+)
+_EXPLICIT_METHOD_RE = re.compile(
+    r"""(?i)(?:-X|--request|--method)(?:\s+|=|\s*['\"]\s*,\s*['\"]\s*)"""
+    r"(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b"
+)
+_GLUED_X_RE = re.compile(r"(?i)(?:^|[\s'\"])-X(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b")
+_CURL_DATA_RE = re.compile(
+    r"""(?i)(?:^|[\s'\"])(?:-d|--data(?:-raw|-binary|-ascii|-urlencode)?|--json)(?=$|[\s'\"=,])"""
+)
+_CURL_UPLOAD_RE = re.compile(r"""(?i)(?:^|[\s'\"])(?:-T|--upload-file)(?=$|[\s'\"=])""")
+_CURL_FORCE_GET_RE = re.compile(r"""(?i)(?:^|[\s'\"])(?:-G|--get)(?=$|[\s'\"])""")
+_CURL_HEAD_RE = re.compile(r"""(?i)(?:^|[\s'\"])(?:-I|--head)(?=$|[\s'\"])""")
+_WGET_POST_RE = re.compile(r"""(?i)--post-(?:data|file)(?=$|[\s'\"=])""")
+_METHOD_KEYWORD_RE = re.compile(
+    r"""(?i)(?:^|[^A-Za-z0-9_])['\"]?method['\"]?\s*[=:]\s*"""
+    r"""(?:[fFrRbBuU]{1,2})?(['"])(?P<verb>GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\1"""
+)
+_ASSIGNED_URL_RE = re.compile(
+    r"""(?m)(?:^|[\n;])[ \t]*(?P<var>[A-Za-z_][\w]*)\s*=\s*"""
+    r"""(?:[fFrRbBuU]{1,2})?(?P<q>['\"]?)(?P<url>https?://[^\s'\";]+)(?P=q)"""
+)
+_CALL_RE = re.compile(r"([A-Za-z_][\w.]*)\s*\(")
+_HOST_FIELD_RE = re.compile(
+    r"""(?i)(?:^|[^A-Za-z0-9_])['\"]?(?:hostname|host)['\"]?\s*[=:]\s*"""
+    r"""(['"])(?P<h>[^'"]+)\1"""
+)
+_PATH_FIELD_RE = re.compile(
+    r"""(?i)(?:^|[^A-Za-z0-9_])['\"]?path['\"]?\s*[=:]\s*(['"])(?P<p>[^'"]+)\1"""
+)
+_PYTHON_NAME_RE = re.compile(r"python(?:[23](?:\.\d{1,2})?)?w?")
+_NODE_NAME_RE = re.compile(r"node(?:\d+)?")
+_PYTHON_OPT_WITH_ARG = {"-W", "-X"}
+_NODE_OPT_WITH_ARG = {"-r", "--require", "--loader", "--import", "--experimental-loader"}
+_URLLIB_KEYWORD_ARG_RE = re.compile(
+    r"(?i)(?:method|headers|origin_req_host|unverifiable|timeout|cafile|capath|cadefault|context)\s*="
+)
+
+
+def _clean_url(raw: str) -> str:
+    text = raw.strip().strip("\"'`")
+    while text and text[-1] in ".,;:)]}>\"'`\\":
+        text = text[:-1]
+    return text
+
+
+def _skip_string(text: str, index: int) -> int:
+    """Index just past the quote that starts at ``index``."""
+    quote = text[index]
+    if quote in {"'", '"'} and text.startswith(quote * 3, index):
+        end = text.find(quote * 3, index + 3)
+        return len(text) if end == -1 else end + 3
+    index += 1
+    length = len(text)
+    while index < length:
+        if text[index] == "\\" and quote != "`":
+            index += 2
+            continue
+        if text[index] == quote:
+            return index + 1
+        index += 1
+    return length
+
+
+def _matching_span(text: str, open_at: int) -> int | None:
+    """Index just past the bracket matching ``text[open_at]``."""
+    opener = text[open_at]
+    closer = {"(": ")", "[": "]", "{": "}"}[opener]
+    depth = 0
+    index = open_at
+    length = len(text)
+    while index < length:
+        char = text[index]
+        if char in {"'", '"', "`"}:
+            index = _skip_string(text, index)
+            continue
+        if char == opener:
+            depth += 1
+        elif char == closer:
+            depth -= 1
+            if depth == 0:
+                return index + 1
+        index += 1
+    return None
+
+
+def _statement_from(text: str, start: int) -> str:
+    """One shell-ish statement, so a later command's ``-X POST`` cannot leak backward."""
+    depth = 0
+    index = start
+    length = len(text)
+    limit = min(length, start + 4000)
+    while index < limit:
+        char = text[index]
+        if char in {"'", '"', "`"}:
+            index = _skip_string(text, index)
+            continue
+        if char == "\\":
+            index += 2
+            continue
+        if char in "([{":
+            depth += 1
+        elif char in ")]}" and depth:
+            depth -= 1
+        elif depth == 0 and (char in {";", "\n"} or text.startswith(("&&", "||"), index)):
+            break
+        elif depth == 0 and char == "|" and not text.startswith("||", index):
+            break
+        index += 1
+    return text[start:index]
+
+
+def _assigned_settings_urls(text: str) -> dict[str, str]:
+    """Names bound to a literal local ``/api/settings`` URL (``url = "http://..."``)."""
+    found: dict[str, str] = {}
+    for match in _ASSIGNED_URL_RE.finditer(text):
+        url = _clean_url(match.group("url"))
+        var = match.group("var")
+        if _mutates_local_settings("POST", url):
+            found[var] = url
+        else:
+            found.pop(var, None)
+    return found
+
+
+def _expand_shell_vars(statement: str, variables: dict[str, str]) -> str:
+    if "$" not in statement or not variables:
+        return statement
+
+    def replace(match: re.Match[str]) -> str:
+        name = match.group(1) or match.group(2)
+        return variables.get(name, match.group(0))
+
+    return re.sub(r"\$\{([A-Za-z_][\w]*)\}|\$([A-Za-z_][\w]*)", replace, statement)
+
+
+def _shell_method(binary: str, statement: str) -> str:
+    explicit = _EXPLICIT_METHOD_RE.search(statement) or _GLUED_X_RE.search(statement)
+    if explicit is not None:
+        return explicit.group(1).upper()
+    if binary == "wget":
+        if _WGET_POST_RE.search(statement):
+            return "POST"
+        return "GET"
+    if _CURL_FORCE_GET_RE.search(statement):
+        return "GET"
+    if _CURL_HEAD_RE.search(statement):
+        return "HEAD"
+    if _CURL_UPLOAD_RE.search(statement):
+        return "PUT"
+    if _CURL_DATA_RE.search(statement):
+        return "POST"
+    return "GET"
+
+
+def _curl_or_wget_mutates(text: str, variables: dict[str, str]) -> bool:
+    for match in _CURL_WGET_RE.finditer(text):
+        binary = match.group("tok").rsplit("/", 1)[-1].lower()
+        statement = _expand_shell_vars(_statement_from(text, match.start("tok")), variables)
+        method = _shell_method(binary, statement)
+        for raw in _URL_RE.findall(statement):
+            if _mutates_local_settings(method, _clean_url(raw)):
+                return True
+    return False
+
+
+def _top_level_args(body: str) -> list[str]:
+    args: list[str] = []
+    buf: list[str] = []
+    depth = 0
+    index = 0
+    length = len(body)
+    while index < length:
+        char = body[index]
+        if char in {"'", '"', "`"}:
+            end = _skip_string(body, index)
+            buf.append(body[index:end])
+            index = end
+            continue
+        if char in "([{":
+            depth += 1
+            buf.append(char)
+        elif char in ")]}":
+            depth = max(0, depth - 1)
+            buf.append(char)
+        elif char == "," and depth == 0:
+            args.append("".join(buf).strip())
+            buf = []
+        else:
+            buf.append(char)
+        index += 1
+    tail = "".join(buf).strip()
+    if tail:
+        args.append(tail)
+    return args
+
+
+def _method_keyword(body: str) -> str | None:
+    match = _METHOD_KEYWORD_RE.search(body)
+    if match is None:
+        return None
+    return match.group("verb").upper()
+
+
+def _first_method_literal(body: str) -> str | None:
+    match = re.match(r"""\s*(?:[fFrRbBuU]{1,2})?(['"])([A-Za-z]+)\1""", body)
+    if match is None:
+        return None
+    method = match.group(2).upper()
+    return method if method in _METHOD_NAMES else None
+
+
+def _urllib_has_body(body: str) -> bool:
+    """``urlopen`` / ``Request`` send POST when a body is set and no method is."""
+    args = _top_level_args(body)
+    if any(re.match(r"(?i)data\s*=", arg) for arg in args):
+        return True
+    if len(args) < 2:
+        return False
+    second = args[1].lstrip()
+    if not second or _URLLIB_KEYWORD_ARG_RE.match(second):
+        return False
+    return re.match(r"(?i)[A-Za-z_][\w.]*\s*=", second) is None
+
+
+def _method_from_call(name: str, body: str) -> str | None:
+    tail = name.rsplit(".", 1)[-1]
+    verb = _HTTP_VERBS.get(tail.lower())
+    if verb is not None:
+        return verb
+    lowered = tail.lower()
+    if lowered not in _REQUEST_TAILS and tail != "Request":
+        return None
+    explicit = _method_keyword(body)
+    if explicit is not None:
+        return explicit
+    first = _first_method_literal(body)
+    if first is not None:
+        return first
+    if tail == "Request" or lowered == "urlopen":
+        return "POST" if _urllib_has_body(body) else "GET"
+    if lowered in {"fetch", "axios"}:
+        return "GET"
+    return None
+
+
+def _iter_calls(text: str) -> list[tuple[str, str]]:
+    calls: list[tuple[str, str]] = []
+    for match in _CALL_RE.finditer(text):
+        open_at = match.end() - 1
+        if open_at < 0 or text[open_at] != "(":
+            continue
+        end = _matching_span(text, open_at)
+        if end is None:
+            continue
+        calls.append((match.group(1), text[open_at + 1 : end - 1]))
+    return calls
+
+
+def _literal_or_var_url(token: str, variables: dict[str, str]) -> str | None:
+    match = _URL_RE.search(token)
+    if match is not None:
+        return _clean_url(match.group(0))
+    name = re.fullmatch(r"[A-Za-z_][\w]*", token.strip())
+    if name is None:
+        return None
+    return variables.get(name.group(0))
+
+
+def _request_url(name: str, body: str, variables: dict[str, str]) -> str | None:
+    """The URL a call actually sends, not one that merely appears in a header."""
+    args = _top_level_args(body)
+    if not args:
+        return None
+    for arg in args:
+        keyword = re.match(r"(?is)(?:url|uri)\s*=\s*(.+)", arg.strip())
+        if keyword is not None:
+            return _literal_or_var_url(keyword.group(1).strip(), variables)
+    tail = name.rsplit(".", 1)[-1]
+    # ``request("PUT", url)`` — the first positional is the method, not the URL.
+    if (tail.lower() in {"request", "urlopen"} or tail == "Request") and _first_method_literal(args[0]):
+        if len(args) < 2:
+            return None
+        return _literal_or_var_url(args[1].strip(), variables)
+    return _literal_or_var_url(args[0].strip(), variables)
+
+
+def _calls_mutate(text: str, variables: dict[str, str]) -> bool:
+    for name, body in _iter_calls(text):
+        method = _method_from_call(name, body)
+        if method is None:
+            continue
+        url = _request_url(name, body, variables)
+        if url is not None and _mutates_local_settings(method, url):
+            return True
+    return False
+
+
+def _host_only(value: str) -> str:
+    host = value.strip().lower().rstrip(".")
+    if host.startswith("[") and "]" in host:
+        return host[1 : host.index("]")]
+    if host.count(":") == 1:
+        left, right = host.split(":", 1)
+        if left and right.isdigit():
+            return left
+    return host
+
+
+def _iter_brace_blocks(text: str, limit: int = 800) -> list[str]:
+    blocks: list[str] = []
+    stack: list[int] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        char = text[index]
+        if char in {"'", '"', "`"}:
+            index = _skip_string(text, index)
+            continue
+        if char == "{":
+            stack.append(index)
+        elif char == "}" and stack:
+            start = stack.pop()
+            if index - start < limit:
+                blocks.append(text[start : index + 1])
+        index += 1
+    return blocks
+
+
+def _brace_host_path_mutates(text: str) -> bool:
+    """``http.request({hostname, path, method})`` has no single URL literal."""
+    for block in _iter_brace_blocks(text):
+        method = _method_keyword(block)
+        if method not in _MUTATING_HTTP:
+            continue
+        host_match = _HOST_FIELD_RE.search(block)
+        path_match = _PATH_FIELD_RE.search(block)
+        if host_match is None or path_match is None:
+            continue
+        host = _host_only(host_match.group("h"))
+        if not _is_local_settings_host(host):
+            continue
+        path = path_match.group("p").strip()
+        if not path.startswith("/"):
+            path = "/" + path
+        if _mutates_local_settings(method, f"http://{host}{path}"):
+            return True
+    return False
+
+
+def _text_has_mutating_request(text: str) -> bool:
+    if "api/settings" not in text.lower():
+        return False
+    variables = _assigned_settings_urls(text)
+    if _curl_or_wget_mutates(text, variables):
+        return True
+    if _calls_mutate(text, variables):
+        return True
+    return _brace_host_path_mutates(text)
+
+
+def _iter_argvs(command: str | list[str]) -> list[list[str]]:
+    if isinstance(command, list):
+        parts = [str(part) for part in command]
+    else:
+        try:
+            parts = shlex.split(command, posix=True)
+        except ValueError:
+            return []
+    groups: list[list[str]] = []
+    current: list[str] = []
+    for part in parts:
+        if part in _SHELL_BREAKS:
+            if current:
+                groups.append(current)
+                current = []
+            continue
+        current.append(part)
+    if current:
+        groups.append(current)
+    return groups
+
+
+def _interpreter_kind(token: str) -> str | None:
+    name = re.sub(r"\.exe$", "", Path(token).name.lower())
+    if _PYTHON_NAME_RE.fullmatch(name):
+        return "python"
+    if name in {"bash", "sh"}:
+        return "shell"
+    if _NODE_NAME_RE.fullmatch(name):
+        return "node"
+    return None
+
+
+def _interpreter_targets(argv: list[str], kind: str) -> tuple[list[str], list[str]]:
+    """``(script paths, inline -c/-e snippets)`` for one interpreter argv."""
+    files: list[str] = []
+    inline: list[str] = []
+    index = 1
+    while index < len(argv):
+        arg = argv[index]
+        if arg == "--":
+            if index + 1 < len(argv):
+                files.append(argv[index + 1])
+            return files, inline
+        if arg.startswith("-") and arg != "-":
+            if kind == "python" and arg == "-c" and index + 1 < len(argv):
+                inline.append(argv[index + 1])
+                return files, inline
+            if kind == "python" and arg == "-m":
+                return files, inline
+            if kind == "python" and arg in _PYTHON_OPT_WITH_ARG:
+                index += 2
+                continue
+            if kind == "shell" and not arg.startswith("--") and "c" in arg[1:]:
+                if index + 1 < len(argv):
+                    inline.append(argv[index + 1])
+                return files, inline
+            if kind == "node" and arg in {"-e", "--eval", "-p", "--print"} and index + 1 < len(argv):
+                inline.append(argv[index + 1])
+                return files, inline
+            if kind == "node" and arg.startswith("--eval="):
+                inline.append(arg.split("=", 1)[1])
+                return files, inline
+            if kind == "node" and arg in _NODE_OPT_WITH_ARG:
+                index += 2
+                continue
+            index += 1
+            continue
+        files.append(arg)
+        return files, inline
+    return files, inline
+
+
+def _script_file(token: str, directory: Path) -> Path | None:
+    token = token.strip().strip("\"'")
+    if (
+        not token
+        or any(char.isspace() for char in token)
+        or token.startswith("-")
+        or "://" in token
+        or "\x00" in token
+        or len(token) > 4096
+    ):
+        return None
+    raw = Path(token).expanduser()
+    candidates: list[Path] = []
+    if token.startswith("/tool/"):
+        candidates.append(directory / token[len("/tool/") :])
+    if raw.is_absolute():
+        candidates.append(raw)
+    else:
+        candidates.append(directory / raw)
+    seen: set[Path] = set()
+    for candidate in candidates:
+        try:
+            resolved = candidate.resolve()
+        except OSError:
+            continue
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        try:
+            if resolved.is_file():
+                return resolved
+        except OSError:
+            continue
+    return None
+
+
+def _read_script(path: Path) -> str:
+    try:
+        with path.open("rb") as handle:
+            data = handle.read(_MAX_SCRIPT_SCAN_BYTES)
+    except OSError:
+        return ""
+    return data.decode("utf-8", "replace")
+
+
+def _script_would_mutate_local_settings(
+    command: str | list[str], directory: Path, depth: int = 0
+) -> bool:
+    """Whether ``command`` (or a script file it runs) would write local ``/api/settings``.
+
+    Relative script paths resolve in ``directory`` — the tool folder, unless the tool
+    set ``cwd``. ``/tool/...`` is the same folder when the docker backend mounts it.
+    """
+    if depth > 3:
+        return False
+    text = command if isinstance(command, str) else shlex.join(command)
+    if _text_has_mutating_request(text):
+        return True
+    for argv in _iter_argvs(command):
+        if not argv:
+            continue
+        kind = _interpreter_kind(argv[0])
+        if kind is None:
+            continue
+        files, inline = _interpreter_targets(argv, kind)
+        for snippet in inline:
+            if _script_would_mutate_local_settings(snippet, directory, depth + 1):
+                return True
+            path = _script_file(snippet, directory)
+            if path is not None and _text_has_mutating_request(_read_script(path)):
+                return True
+        for token in files:
+            path = _script_file(token, directory)
+            if path is not None and _text_has_mutating_request(_read_script(path)):
+                return True
+    return False
+
+
 async def run_script(
     record: dict[str, Any], arguments: dict[str, Any], ctx: ToolContext | None = None
 ) -> str:
@@ -407,6 +1043,11 @@ async def run_script(
     else:
         for key, value in arguments.items():
             env[f"ARG_{str(key).upper()}"] = value if isinstance(value, str) else json.dumps(value, default=str)
+
+    # Checked after argv substitution, and before any process: approving the tool
+    # does not make a loopback settings write safe.
+    if _script_would_mutate_local_settings(command, directory):
+        return _settings_mutation_error(str(record["slug"]))
 
     workspace = ctx.workspace()
     docker_command: str | list[str] = command
@@ -464,7 +1105,11 @@ async def run_tool(
 
 
 async def test_tool(slug: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    """``{ok, output, elapsed_ms, error?}`` — run it as the user, with no approval."""
+    """``{ok, output, elapsed_ms, error?}``.
+
+    ``operate_agentdesk`` asks before it calls this. The function itself does not ask
+    again, so a direct call (the Test button, after the user already clicked it) runs.
+    """
     record = await db.run_db(store.get_custom_tool, slug)
     if record is None:
         return {"ok": False, "output": "", "elapsed_ms": 0, "error": f"No custom tool '{slug}'."}

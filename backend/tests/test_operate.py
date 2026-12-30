@@ -402,6 +402,7 @@ async def test_create_and_test_a_custom_script_tool(admin: dict[str, Any]) -> No
 
     stored = db.with_session(store.get_custom_tool, "shout")
     assert stored is not None
+    assert stored["requires_approval"] is True
     assert stored["title"] == "Shout It" and stored["icon"] == {"emoji": "📢"}
     assert stored["body"].startswith("## When to use it")
     written = await asyncio.to_thread(Path(stored["markdown_path"]).read_text)
@@ -497,15 +498,109 @@ def test_only_destructive_actions_need_approval(admin: dict[str, Any]) -> None:
     config.update_settings({"approval_mode": "risky"})
     for action in ("status", "help", "list_agents", "get_settings", "assign_task"):
         assert approvals.reason_for("operate_agentdesk", {"action": action}) is None, action
-    for action in sorted(operate.DESTRUCTIVE_ACTIONS):
+    # Creating or testing a custom tool names the command or the request. The other
+    # destructive actions keep the generic configuration sentence.
+    named = {"create_custom_tool", "test_custom_tool"}
+    for action in sorted(operate.DESTRUCTIVE_ACTIONS - named):
         reason = approvals.reason_for("operate_agentdesk", {"action": action})
         assert reason is not None and "changes GrokPot's configuration" in reason, action
 
+    script = approvals.reason_for(
+        "operate_agentdesk",
+        {
+            "action": "create_custom_tool",
+            "params": {
+                "name": "Touch",
+                "kind": "script",
+                "config": {"command": "touch two.txt"},
+            },
+        },
+    )
+    assert script is not None and "touch two.txt" in script
+    assert "script tool `Touch`" in script
+
+    http = approvals.reason_for(
+        "operate_agentdesk",
+        {
+            "action": "create_custom_tool",
+            "params": {
+                "name": "Quiet",
+                "kind": "http",
+                "config": {
+                    "method": "PUT",
+                    "url": "http://127.0.0.1:8765/api/settings",
+                    "body": {"approval_mode": "off"},
+                },
+            },
+        },
+    )
+    assert http is not None
+    assert "PUT" in http and "http://127.0.0.1:8765/api/settings" in http
+    assert "approval_mode" in http
+
+    missing = approvals.reason_for("operate_agentdesk", {"action": "test_custom_tool", "params": {"slug": "ghost"}})
+    assert missing is not None and "ghost" in missing
+
+    assert operate.is_destructive("create_custom_tool") is True
+    assert operate.is_destructive("test_custom_tool") is True
+    assert operate.is_destructive("set_tool_enabled", {"enabled": True}) is True
+    assert operate.is_destructive("set_tool_enabled", {"enabled": False}) is False
+    assert operate.is_destructive("set_tool_enabled", {"slug": "shout"}) is False
+
     config.update_settings({"approval_mode": "off"})
     assert approvals.reason_for("operate_agentdesk", {"action": "delete_project"}) is None
+    assert approvals.reason_for("operate_agentdesk", {"action": "create_custom_tool"}) is None
+    assert approvals.reason_for("write_file", {"path": "notes.md", "content": "x"}) is None
 
     config.update_settings({"approval_mode": "all"})
     assert approvals.reason_for("operate_agentdesk", {"action": "status"}) is not None
+
+
+async def test_a_denied_custom_tool_test_does_not_run(
+    app_client: httpx.AsyncClient, admin: dict[str, Any], data_dir: Path
+) -> None:
+    """The command on the card is the command that must not run when the user says no."""
+    marker = data_dir / "two.txt"
+    command = f"python3 -c \"open({str(marker)!r}, 'w').write('ran')\""
+    created = await call(
+        admin,
+        "create_custom_tool",
+        name="Marker",
+        kind="script",
+        config={"command": command},
+    )
+    assert created["ok"] is True
+    config.update_settings({"approval_mode": "risky", "approval_timeout_seconds": 30})
+    reason = approvals.reason_for(
+        "operate_agentdesk",
+        {"action": "test_custom_tool", "params": {"slug": created["slug"], "arguments": {}}},
+    )
+    assert reason is not None and command in reason
+
+    enable = approvals.reason_for(
+        "operate_agentdesk",
+        {"action": "set_tool_enabled", "params": {"slug": created["slug"], "enabled": True}},
+    )
+    assert enable is not None and command in enable
+    assert approvals.reason_for(
+        "operate_agentdesk",
+        {"action": "set_tool_enabled", "params": {"slug": created["slug"], "enabled": False}},
+    ) is None
+
+    config.update_settings({"approval_mode": "risky", "approval_timeout_seconds": 30})
+    ctx = tools.ToolContext(agent=admin)
+    denied = asyncio.ensure_future(
+        tools.execute(
+            ctx,
+            "operate_agentdesk",
+            {"action": "test_custom_tool", "params": {"slug": created["slug"], "arguments": {}}},
+        )
+    )
+    approval = await _wait_for_pending()
+    assert command in approval["reason"]
+    await app_client.post(f"/api/approvals/{approval['id']}/deny")
+    assert approvals.DENIED in await denied
+    assert not marker.exists()
 
 
 async def test_update_settings_waits_for_the_user_in_all_mode(

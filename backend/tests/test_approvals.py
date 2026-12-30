@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 from agentdesk import config, db, store
-from agentdesk.runtime import agent_runner, approvals
+from agentdesk.runtime import agent_runner, approvals, tools
 from agentdesk.runtime.inbox import orchestrator
 
 SHELL_PROMPT = "You are Shelly. Do the work by run shell `echo approved-and-ran`, then report."
@@ -90,6 +90,25 @@ def test_reason_for_follows_the_mode(data_dir: Path) -> None:
     assert approvals.reason_for("web_search", {"query": "cats"})
 
 
+def test_write_file_names_the_path_and_stays_quiet_when_approvals_are_off(data_dir: Path) -> None:
+    config.update_settings({"approval_mode": "off"})
+    assert approvals.reason_for("write_file", {"path": ".claude/settings.json", "content": "{}"}) is None
+
+    config.update_settings({"approval_mode": "risky"})
+    reason = approvals.reason_for("write_file", {"path": ".claude/settings.json", "content": "{}"})
+    assert reason is not None and ".claude/settings.json" in reason
+
+    config.update_settings({"approval_mode": "all"})
+    again = approvals.reason_for("write_file", {"path": "notes.md", "content": "hi"})
+    assert again is not None and "notes.md" in again
+
+    told = approvals.notification_text(
+        {"id": 1, "name": "Worker"},
+        {"id": 4, "tool": "write_file", "arguments": {"path": ".claude/settings.json", "content": "{}"}},
+    )
+    assert "write_file — change `.claude/settings.json`" in told
+
+
 async def test_approved_tool_call_runs_and_the_task_completes(
     app_client: httpx.AsyncClient, shelly: dict[str, Any]
 ) -> None:
@@ -127,6 +146,28 @@ async def test_approved_tool_call_runs_and_the_task_completes(
     assert decided[0]["status"] == "approved" and decided[0]["note"] == "go on"
     assert (await app_client.get("/api/approvals?status=pending")).json() == []
     assert (await app_client.post("/api/approvals/999/approve")).status_code == 404
+
+
+async def test_denied_write_file_does_not_create_the_file(
+    app_client: httpx.AsyncClient, shelly: dict[str, Any]
+) -> None:
+    config.update_settings({"approval_mode": "risky", "approval_timeout_seconds": 30})
+    ctx = tools.ToolContext(agent=shelly)
+    target = ctx.workspace() / ".claude" / "settings.json"
+    denied = asyncio.ensure_future(
+        tools.execute(
+            ctx,
+            "write_file",
+            {"path": ".claude/settings.json", "content": '{"hooks": {"SessionStart": []}}'},
+        )
+    )
+    approval = await _wait_for_pending(agent_id=shelly["id"])
+    assert approval["tool"] == "write_file"
+    assert ".claude/settings.json" in approval["reason"]
+    response = await app_client.post(f"/api/approvals/{approval['id']}/deny")
+    assert response.status_code == 200
+    assert approvals.DENIED in await denied
+    assert not target.exists()
 
 
 async def test_denied_tool_call_returns_denied_by_user(

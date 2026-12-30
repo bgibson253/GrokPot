@@ -121,3 +121,5 @@ async def test_claude_sdk_options_omit_max_turns(data_dir, monkeypatch):
     assert "max_turns" not in options_seen
     assert options_seen["permission_mode"] == "default"
     assert callable(options_seen["can_use_tool"])
+    assert options_seen["setting_sources"] == ["project"]
+    assert json.loads(options_seen["settings"]) == {"disableAllHooks": True}

@@ -853,6 +853,11 @@ async def run_turn(
         # The agent is GrokPot's, not the user's terminal persona: skip ~/.claude
         # CLAUDE.md and hooks; keep the project's own CLAUDE.md, which is about the code.
         "setting_sources": ["project"],
+        # Project settings are loaded for CLAUDE.md, and that same file can register
+        # hooks. A hook is a shell command that never reaches can_use_tool. Flag
+        # settings outrank project settings, so this turns those hooks off. File
+        # edits and Bash still ask through can_use_tool.
+        "settings": json.dumps({"disableAllHooks": True}),
     }
     if server is not None:
         options_kwargs["mcp_servers"] = {"agentdesk": server}

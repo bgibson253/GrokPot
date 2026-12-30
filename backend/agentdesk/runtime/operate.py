@@ -48,6 +48,10 @@ DESTRUCTIVE_ACTIONS: frozenset[str] = frozenset(
         # v3.8 §30.5: deleting a downloaded model removes gigabytes from disk.
         "local_delete_model",
         "update_settings",
+        # A custom tool is a command or an HTTP call, including one aimed at this
+        # app's own settings API. Creating it and running it both wait for the user.
+        "create_custom_tool",
+        "test_custom_tool",
         "start_channel",
         "stop_channel",
         "set_default_model",
@@ -61,7 +65,9 @@ DESTRUCTIVE_ACTIONS: frozenset[str] = frozenset(
 #: v3.3 §25: actions that are destructive only for certain params. ``unlink_repo`` just
 #: forgets the link — unless ``delete_files`` also removes the clone from disk.
 #: v4.0 §32: ``deploy`` is a free preview unless ``production`` is set.
-CONDITIONAL_DESTRUCTIVE: frozenset[str] = frozenset({"unlink_repo", "deploy", "deploy_cloudflare"})
+CONDITIONAL_DESTRUCTIVE: frozenset[str] = frozenset(
+    {"unlink_repo", "deploy", "deploy_cloudflare", "set_tool_enabled"}
+)
 
 
 def is_destructive(action: str, params: dict[str, Any] | None = None) -> bool:
@@ -77,6 +83,9 @@ def is_destructive(action: str, params: dict[str, Any] | None = None) -> bool:
         return _flag(params or {}, "delete_files", False)
     if name in {"deploy", "deploy_cloudflare"}:
         return _flag(params or {}, "production", False)
+    # Turning a custom tool on lets the next call run its command. Turning it off does not.
+    if name == "set_tool_enabled":
+        return _flag(params or {}, "enabled", False)
     return False
 
 
@@ -2082,7 +2091,9 @@ async def _create_custom_tool(ctx: ToolContext, params: dict[str, Any]) -> dict[
         scope=_text(params, "scope", required=False, default="assigned"),
         kinds=params.get("kinds"),
         enabled=_flag(params, "enabled", True),
-        requires_approval=_flag(params, "requires_approval", False),
+        # A tool the model just invented runs code or calls a URL. Ask before each
+        # later use unless the user, on this same approval, says not to.
+        requires_approval=_flag(params, "requires_approval", True),
         timeout_seconds=_int(params, "timeout_seconds", required=False),
     )
     await asyncio.to_thread(custom_tools.write_file, record)

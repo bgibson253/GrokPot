@@ -8,7 +8,7 @@ const MODES: { id: ApprovalMode; label: string; hint: string }[] = [
   {
     id: 'risky',
     label: 'Risky only',
-    hint: 'Shell commands, external messages, flagged keywords and MCP servers marked as requiring approval.',
+    hint: 'File writes, shell commands, new custom tools, external messages, flagged keywords and MCP servers marked as requiring approval.',
   },
   { id: 'all', label: 'Everything', hint: 'Every tool call waits for you.' },
 ]

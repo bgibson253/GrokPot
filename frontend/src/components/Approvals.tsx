@@ -35,6 +35,57 @@ function argsOf(a: Approval): Record<string, unknown> {
   }
 }
 
+function recordOf(value: unknown): Record<string, unknown> {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value) as unknown
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>
+    } catch {
+      /* a plain string is not a config object */
+    }
+  }
+  return {}
+}
+
+function commandText(command: unknown): string {
+  if (Array.isArray(command)) return command.map((part) => text(part)).filter(Boolean).join(' ')
+  return text(command)
+}
+
+/** The command, or the URL and body, for an Administrator custom-tool approval. */
+function friendlyCustomTool(args: Record<string, unknown>): Friendly | null {
+  if (text(args.action) !== 'create_custom_tool' && text(args.action) !== 'test_custom_tool') return null
+  const params = recordOf(args.params)
+  const cfg = recordOf(params.config)
+  const kind = text(params.kind) || (cfg.url || cfg.method ? 'http' : cfg.command ? 'script' : '')
+  const name = text(params.name) || text(params.slug) || 'a tool'
+  if (text(args.action) === 'test_custom_tool') {
+    const callArgs = params.arguments
+    const rendered =
+      callArgs && typeof callArgs === 'object' ? JSON.stringify(callArgs) : text(callArgs)
+    return {
+      title: `Run custom tool “${name}”?`,
+      rows: [{ label: 'Arguments', value: rendered }].filter((r) => r.value !== ''),
+    }
+  }
+  if (kind === 'script') {
+    return {
+      title: `Add script tool “${name}”?`,
+      rows: [{ label: 'Command', value: commandText(cfg.command), mono: true }].filter((r) => r.value !== ''),
+    }
+  }
+  const body = cfg.body
+  const bodyText = typeof body === 'string' ? body : body && typeof body === 'object' ? JSON.stringify(body) : ''
+  return {
+    title: `Add HTTP tool “${name}”?`,
+    rows: [
+      { label: 'Request', value: `${text(cfg.method) || 'GET'} ${text(cfg.url)}`.trim(), mono: true },
+      { label: 'Body', value: bodyText },
+    ].filter((r) => r.value !== ''),
+  }
+}
+
 function text(v: unknown): string {
   if (v == null) return ''
   if (typeof v === 'string') return v.trim()
@@ -148,6 +199,21 @@ function friendly(
     const nice = friendlyVercel(a, args, projectsById)
     if (nice) return nice
   }
+
+  if (a.tool === 'write_file') {
+    const path = text(args.path) || 'a file'
+    const content = text(args.content)
+    return {
+      title: `Change ${path}?`,
+      rows: [
+        { label: 'Path', value: path, mono: true },
+        { label: 'Content', value: content.length > 2000 ? `${content.slice(0, 2000)}…` : content },
+      ].filter((r) => r.value !== ''),
+    }
+  }
+
+  const custom = friendlyCustomTool(args)
+  if (custom) return custom
 
   if (a.tool === 'schedule_cron') {
     const who = text(args.agent) || agentName(a, agentsById)
